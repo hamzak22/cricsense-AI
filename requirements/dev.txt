@@ -1,0 +1,6 @@
+-r api.txt
+-r train.txt
+pytest
+pytest-cov
+httpx
+ruff

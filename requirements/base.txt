@@ -1,0 +1,8 @@
+# Shared by API and training. EXACT pins: a model pickled with one scikit-learn/LightGBM
+# version may not load in another. Full environment snapshot: requirements/lock.txt
+numpy==2.4.6
+pandas==2.3.3           # stay on 2.x: pandas 3 changes string/datetime dtypes
+pyarrow==26.0.1
+scikit-learn==1.7.2     # deepchecks 0.19.1 breaks on sklearn >=1.8 (max_error scorer removed)
+lightgbm==4.7.0
+joblib==1.6.0

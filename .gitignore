@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+data/processed/
+models/*
+!models/.gitkeep
+mlruns/
+mlruns.db
+reports/deepchecks/
+.env
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage

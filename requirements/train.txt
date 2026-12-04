@@ -1,0 +1,9 @@
+-r base.txt
+prefect>=3
+mlflow
+statsmodels
+mlxtend>=0.23.2,<0.25   # association_rules() needs num_itemsets; 0.25 requires sklearn>=1.8
+pandera
+deepchecks
+matplotlib
+requests
