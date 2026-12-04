@@ -1,0 +1,13 @@
+check,value,action
+matches_total,357,-
+deliveries_total,83749,super-over deliveries already removed
+no_result,3,excluded from targets; deliveries kept for player stats
+ties_with_super_over,4,super-over innings dropped; winner from eliminator; excluded from win-prob labels
+dl_method,4,excluded from win-prob and score models
+reduced_overs,11,excluded from win-prob and score models (incl. D/L)
+clean_matches,339,used for supervised targets
+innings_over_120_legal_balls,2,"kept; balls_left clipped at 0, schema upper bound 121"
+deliveries_missing_player_id,0,must be 0
+matches_missing_city_after_derivation,0,must be 0
+distinct_venues_after_aliasing,7,Karachi rename merged
+distinct_teams,8,-
