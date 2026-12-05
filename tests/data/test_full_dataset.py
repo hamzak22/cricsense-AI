@@ -1,10 +1,12 @@
-"""Full-dataset checks on all 357 raw files. Pandera schema validation is added on Day 2."""
+"""Full-dataset checks on all 357 raw files: counts, quality report, pandera contracts."""
 
 import pytest
 
 from cricket.config import RAW_DIR
 from cricket.ingest.parser import build_tables
 from cricket.validation.quality import quality_report
+from cricket.validation.run import dataset_errors, validate_tables
+from cricket.validation.schemas import deliveries_schema, matches_schema
 
 
 @pytest.fixture(scope="module")
@@ -40,3 +42,13 @@ def test_legal_balls_bounded(tables):
     _, d, _ = tables
     legal = d[d.is_legal].groupby(["match_id", "innings"]).size()
     assert legal.max() <= 121
+
+
+@pytest.mark.slow
+def test_full_dataset_passes_schemas(tables):
+    m, d, s = tables
+    matches_schema.validate(m, lazy=True)
+    deliveries_schema.validate(d, lazy=True)
+    assert validate_tables(m, d, s) == []
+    assert dataset_errors(m) == []
+    assert 330 <= m.is_clean.sum() <= 357
