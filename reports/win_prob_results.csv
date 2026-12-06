@@ -1,0 +1,6 @@
+model,train_roc_auc,valid_roc_auc,train_log_loss,valid_log_loss,train_brier,valid_brier
+logreg_core,0.8748,0.9364,0.4414,0.3518,0.1433,0.1093
+logreg_full,0.8998,0.913,0.3929,0.3839,0.1286,0.1264
+lgbm_default,0.9994,0.8285,0.0748,0.8826,0.0155,0.2351
+lgbm_regularised,0.9008,0.939,0.3917,0.3461,0.1278,0.1071
+lgbm_monotone,0.8989,0.9413,0.3948,0.3408,0.129,0.106
