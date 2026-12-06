@@ -30,6 +30,14 @@ def test_chase_features_scalar_equals_vector():
     pd.testing.assert_frame_equal(single, many.iloc[[1]].reset_index(drop=True))
 
 
+def test_chase_features_broadcasts_scalars():
+    """One score with several wicket counts gives one row per wicket count."""
+    out = chase_features(175, 150, [7, 8, 9], 98, VENUE)
+    assert len(out) == 3
+    assert out.wickets_left.tolist() == [3, 2, 1]
+    assert (out.runs_needed == 25).all()
+
+
 def test_chase_features_values():
     """Hand-checked example: chasing 180, 100/3 after 12 overs (72 balls)."""
     row = chase_features(180, 100, 3, 72, VENUE).iloc[0]

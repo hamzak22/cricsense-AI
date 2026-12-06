@@ -73,6 +73,21 @@ def test_more_wickets_lowers_win_prob(win_prob_bundle):
     assert three_down > seven_down
 
 
+def test_late_wickets_lower_win_prob(win_prob_bundle):
+    """Regression test for the 'wickets blind spot' found on Day 3: the first
+    version gave 7, 8 and 9 down the same P(win) (0.85) for 25 needed off 22.
+    Each extra wicket must now cost a clear amount of win probability."""
+    p = {w: p_win(win_prob_bundle, 175, 150, w, 98, VENUE) for w in (7, 8, 9)}
+    assert p[7] - p[8] > 0.05
+    assert p[8] - p[9] > 0.05
+
+
+def test_all_out_is_a_loss(win_prob_bundle):
+    from cricket.models.predict import predict_win_prob
+    b = win_prob_bundle
+    assert predict_win_prob(b["model"], b["features"], 175, 150, 10, 98, VENUE) == 0.0
+
+
 def test_venue_alias_invariance(win_prob_bundle):
     old = p_win(win_prob_bundle, 180, 100, 3, 72, "National Stadium, Karachi")
     new = p_win(win_prob_bundle, 180, 100, 3, 72, "National Bank Cricket Arena, Karachi")
