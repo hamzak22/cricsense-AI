@@ -1,0 +1,5 @@
+model,train_mae,valid_mae,train_rmse,valid_rmse,train_r2,valid_r2
+naive,4.716,5.092,6.073,6.361,-0.7,-0.663
+moving_average,3.957,4.242,5.035,5.303,-0.169,-0.156
+over_mean,3.637,3.855,4.545,4.839,0.048,0.038
+lgbm,3.49,3.746,4.373,4.676,0.118,0.101
