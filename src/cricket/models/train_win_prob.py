@@ -45,8 +45,9 @@ TREE_FEATURES = [f for f in NUM_FEATURES if f != "target_runs"]
 
 # Monotone constraints for WP5, one per TREE_FEATURES column, in the same order:
 #   +1 = P(win) may only go UP as the feature grows, -1 = only DOWN, 0 = no rule.
-#   runs_needed -1, balls_left +1, wickets_left +1, current_rr 0, required_rr -1, rr_gap +1
-MONOTONE = [-1, +1, +1, 0, -1, +1]
+#   runs_needed -1, balls_left +1, wickets_left +1, current_rr 0, required_rr -1, rr_gap +1,
+#   runs_per_wicket -1
+MONOTONE = [-1, +1, +1, 0, -1, +1, -1]
 assert len(MONOTONE) == len(TREE_FEATURES)
 
 # Regularised LightGBM settings shared by WP4 and WP5:

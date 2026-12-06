@@ -12,7 +12,7 @@ import pandas as pd
 from cricket.config import BALLS_PER_INNINGS, VENUE_ALIASES
 
 NUM_FEATURES = ["target_runs", "runs_needed", "balls_left", "wickets_left",
-                "current_rr", "required_rr", "rr_gap"]
+                "current_rr", "required_rr", "rr_gap", "runs_per_wicket"]
 CAT_FEATURES = ["venue"]
 LABEL = "chase_won"
 MAX_RRR = 36.0  # cap on run rates: 36 per over = a six off every ball
@@ -32,10 +32,11 @@ def chase_features(target_runs, score, wickets_fallen, balls_bowled, venue) -> p
     """
     # np.atleast_1d turns a scalar into a 1-element array, so the same maths works
     # for one state or for thousands of states.
-    t = np.atleast_1d(np.asarray(target_runs, dtype=float))
-    s = np.atleast_1d(np.asarray(score, dtype=float))
-    w = np.atleast_1d(np.asarray(wickets_fallen, dtype=float))
-    b = np.atleast_1d(np.asarray(balls_bowled, dtype=float))
+    # np.broadcast_arrays then lets single values mix with arrays, e.g. one score
+    # with wickets_fallen=[0, 1, ..., 9] gives 10 rows (handy for "what if" charts).
+    t, s, w, b = np.broadcast_arrays(
+        *(np.atleast_1d(np.asarray(x, dtype=float))
+          for x in (target_runs, score, wickets_fallen, balls_bowled)))
 
     balls_left = np.maximum(BALLS_PER_INNINGS - b, 0)   # never negative
     runs_needed = t - s
@@ -43,6 +44,15 @@ def chase_features(target_runs, score, wickets_fallen, balls_bowled, venue) -> p
     # Required run rate. With no balls left it is undefined, so use the cap instead.
     required_rr = np.where(balls_left > 0, runs_needed * 6 / np.maximum(balls_left, 1), MAX_RRR)
     required_rr = np.clip(required_rr, -MAX_RRR, MAX_RRR)
+    wickets_left = 10 - w
+    # Runs still needed per wicket in hand. Added after a behavioural check found the
+    # model gave 7, 8 and 9 wickets down the same P(win): `wickets_left` on its own
+    # is a weak signal because late-wicket states are rare in the data. This feature
+    # combines it with the size of the job, so "25 needed with 1 wicket" (25 per
+    # wicket) looks very different from "25 needed with 3 wickets" (~8 per wicket).
+    # max(..., 1) avoids division by zero; 10-down states never reach the model
+    # (see cricket.models.predict).
+    runs_per_wicket = runs_needed / np.maximum(wickets_left, 1)
 
     # Map renamed grounds to one canonical name (same rule the parser uses), so the
     # API gives the same answer for "National Stadium, Karachi" and its new name.
@@ -53,11 +63,12 @@ def chase_features(target_runs, score, wickets_fallen, balls_bowled, venue) -> p
         "target_runs": t,
         "runs_needed": runs_needed,
         "balls_left": balls_left,
-        "wickets_left": 10 - w,
+        "wickets_left": wickets_left,
         "current_rr": current_rr,
         "required_rr": required_rr,
         # Positive gap = scoring faster than needed = good for the chasing team.
         "rr_gap": current_rr - required_rr,
+        "runs_per_wicket": runs_per_wicket,
         # A single venue string is repeated to match the number of rows.
         "venue": np.broadcast_to(v, t.shape),
     })
