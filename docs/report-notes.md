@@ -82,3 +82,101 @@ Metrics, same 2026 test season (both trained on 2016–2025):
 - Test (2026): ROC-AUC 0.920, log loss 0.375, Brier 0.124, accuracy 81.7%.
 - The baseline WP1 (3-feature logistic regression) has validation log loss 0.352. The final model beats it while also being
   monotone, so it passes every behavioural test.
+
+---
+
+## ★ Highlight 2: the late-wicket plateau (final score), and a behavioural gate in selection
+
+**Report sections:** §4 ML experiments, §7 Testing & ML validation, §11 Observations.
+**Figures:** `reports/figures/15_final_score_wickets_fix.png`, `14_final_score_what_if.png`.
+**Notebook:** `notebooks/03_final_score.ipynb`, sections 8–9.
+
+### What happened
+
+| Step | What we saw |
+|---|---|
+| 1. First winner | FS6 `lgbm_remaining_monotone` had the best validation MAE (16.29) and test MAE 13.39 vs the heuristic's 16.85. All tests passed. |
+| 2. What-if chart | 96 runs after 12 overs: the projection fell with each wicket up to 6 down, then went **flat: 7, 8 and 9 down all projected 157**. |
+| 3. Diagnosis | Checkpoints with 7+ down before over 12 are very rare: **7 training rows** of ~4,000. Leaves must cover 200 rows, and trees can't extrapolate. The monotone constraint stops the projection *rising* with a wicket but can't make it keep *falling*. This is the same failure as the Day 3 win-probability blind spot. |
+| 4. Fix A, feature | `overs_per_wicket` = overs left ÷ wickets in hand. It helped a little but **wasn't enough on its own** (FS6 with it: still flat at 143). |
+| 5. Fix B, linear leaves | FS7 `lgbm_linear_tree` (`linear_tree=True`): each leaf fits a linear model, so it extrapolates into the rare states. 96/9 after 12 → 115 (FS6: 143). |
+| 6. Fix C, selection gate | A **wicket gate** runs before selection: from 5 to 9 down, every wicket must cost ≥ 1 run of projection at overs 6–16. It uses synthetic states only, so there's no leakage. Only linear, ridge and FS7 pass; every constant-leaf LightGBM fails. |
+| 7. Lock it in | ML tests `test_late_wickets_lower_projection` and `test_chosen_model_passes_wicket_gate`, plus a unit test of the gate itself. |
+
+### Evidence (2026 test season, both refit on 2016–2025)
+
+| Model | MAE | RMSE | R² | Wicket gate | 96/7 → 96/8 → 96/9 after 12 overs |
+|---|---|---|---|---|---|
+| FS6 (constant leaves) | 13.58 | 18.14 | 0.751 | fail | 143 → 143 → 143 |
+| **FS7 (chosen)** | **13.99** | 18.93 | 0.729 | **pass** | 143 → 134 → 115 |
+| Heuristic (FS0) | 16.85 | 21.90 | 0.637 | — | 160 (ignores wickets) |
+
+### Why it matters
+
+- **The price of correctness is explicit: +0.4 runs of test MAE** (measured after the choice, for the report only).
+  We accept it because the plateau lies in exactly the situations a broadcaster would show (a collapse), and a 28-run error there
+  is far worse for users than a 0.4-run average cost. That's a deliberate trade-off, and worth defending in the viva.
+- **Selection = constraints first, then metric.** This generalises the Day 3 lesson: behavioural checks aren't only tests after the fact,
+  they can be *eligibility criteria* in model selection.
+- **The second time, it was caught by design.** The what-if chart was built to probe behaviour, because Day 3 had taught us to look.
+
+---
+
+## Final score: other findings
+
+### Validation season (2025) was hard for every model; the heuristic nearly won it
+**Sections:** §4, §11.
+- **Claim:** on validation the TV heuristic (MAE 16.69) beat every *total-framed* model except LightGBM default (16.45).
+- **Evidence:** all models trained on 2016–2024 under-predict 2025 (bias −4 to −9 runs). 2025 averaged 188 in the first innings, the highest season.
+  The heuristic scales with however fast the team is scoring now, so it adapts automatically.
+- **Explanation:** a level shift (scoring inflation). It motivated the **remaining-run-rate framing** (FS5–FS7): predict how fast the *rest*
+  of the innings goes, then add it to the runs already scored. That beat the total framing on validation for linear and regularised LightGBM.
+- On 2026 every ML model clearly beats the heuristic (13.99 vs 16.85). The heuristic is also biased low (−7.5 runs) because it ignores death-overs acceleration.
+
+### `year` helps linear models, hurts trees
+- FS4 (LightGBM + year) has the **worst** validation MAE (18.56). A tree can't extrapolate, so 2025 is treated like 2024 (a lower-scoring season).
+  Ridge + year (FS2) is slightly better than linear without it (17.30 vs 17.41), because a line *can* extend a trend.
+
+### Overfitting by memorising innings
+- FS3 `lgbm_default`: train MAE 9.8 vs validation 16.4. Checkpoints of one innings share one final total (same group-leakage idea as `target_runs` on Day 3).
+
+### Error by checkpoint (figure 10)
+- Model MAE falls from ~21 runs at over 5 to ~4 at over 19. The model beats the heuristic at every checkpoint, by most in overs 5–16.
+
+### Prediction range: from quantile regression to split conformal
+**Sections:** §4, §12 Limitations.
+- LightGBM quantile models were tried first, but they **can't take monotone constraints**: the upper bound for 85/6 came out at 210, almost the 213 of 85/2.
+- Final: **split conformal**. Fit on 2016–2024, take the 10th/90th percentile of 2025 errors scaled by √(overs left), and add them to every projection.
+  On 2026 it covers **84.2%** (nominal 80%) with a mean width of **49 runs**. It narrows to zero at over 20 and inherits the point model's behaviour.
+  It is skewed upwards because the 2025 errors were.
+
+### Momentum barely matters
+- At 96/3 after 12 overs, 10 vs 52 runs in the last 3 overs moves the projection by only ~10 runs. Streaks regress to the mean; `runs_last3` has low importance.
+
+---
+
+## Time series
+
+### Next-over runs (Part A)
+**Sections:** §4.
+- TS3 LightGBM wins: valid MAE 3.75, test 3.56 (R² ≈ 0.09). TS2 per-over mean 3.86, TS1 moving average 4.24, TS0 naive 5.09 (R² −0.66).
+- **Claim:** a single over is mostly noise, and the predictable part is the innings *shape* (figure 16).
+- **Recursive vs direct** (2026 first innings, MAE after 6 / 10 / 14 overs): heuristic 20.5 / 18.8 / 15.6, recursive 22.6 / 17.1 / 12.3,
+  direct FS7 18.0 / 15.8 / 12.3. The recursive forecast over-projects by **+12 runs**: it holds wickets fixed, so it assumes nobody else gets out.
+  That's the viva point about compounding errors and the direct-vs-recursive trade-off.
+
+### Scoring trend (Part B)
+**Sections:** §4, §11.
+- Season-average first-innings run rate: 7.4 (2016) → 9.56 (2023) → 9.42 (2025) → 8.98 (2026). Figure 17.
+- **ADF p = 0.006 and KPSS p ≤ 0.01: both reject.** No unit root, but not stationary around a constant mean, so a slowly shifting level (the trend).
+- Differenced ACF: a single spike of about −0.49 at lag 1, with the PACF tailing off → MA(1) → ARIMA(0,1,1) (= simple exponential smoothing). Lowest AIC (926.6).
+- Walk-forward (refit before every match): ARIMA(1,1,1) is chosen on 2025 (MAE 1.758). On 2026: ARIMA 1.439, expanding mean 1.459,
+  rolling-20 1.498, naive 2.042. All ARIMA orders are within 0.01 of each other.
+- **Honest conclusion:** ARIMA explains about **−4%** of 2026 match-to-match variance. History predicts the *level*, not individual matches.
+  That justifies in-match state features and the remaining-rate framing in the score model.
+
+### Deviations from the roadmap (state them in the report)
+- FS ladder extended: FS5 remaining-rate target, FS6 + monotone, FS7 linear leaves. Selection adds the wicket gate. `year` only in FS2 and FS4.
+- FS-interval uses split conformal instead of quantile LightGBM (reason above).
+- The ARIMA order is chosen by walk-forward MAE on 2025, not by AIC alone. The AIC table is still reported, for d = 1 models only.
+- Over-level series: overs cut short (chase won, all out) are dropped as targets.
