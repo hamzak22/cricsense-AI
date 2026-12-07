@@ -1,0 +1,9 @@
+,model,silhouette,davies_bouldin,smallest_cluster,mean_top_prob,share_uncertain,ari_vs_cl2
+bat,CL1_kmeans_no_pca,0.254,1.234,25,,,0.982
+bat,CL2_kmeans_pca,0.255,1.231,24,,,1.0
+bat,CL3_ward_pca,0.262,1.237,22,,,0.392
+bat,CL4_gmm_pca,0.133,2.347,28,0.909,0.054,0.314
+bowl,CL1_kmeans_no_pca,0.24,1.355,21,,,0.93
+bowl,CL2_kmeans_pca,0.236,1.368,21,,,1.0
+bowl,CL3_ward_pca,0.257,1.238,9,,,0.705
+bowl,CL4_gmm_pca,0.201,1.692,26,0.946,0.027,0.563
