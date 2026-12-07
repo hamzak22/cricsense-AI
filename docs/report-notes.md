@@ -180,3 +180,115 @@ Metrics, same 2026 test season (both trained on 2016–2025):
 - FS-interval uses split conformal instead of quantile LightGBM (reason above).
 - The ARIMA order is chosen by walk-forward MAE on 2025, not by AIC alone. The AIC table is still reported, for d = 1 models only.
 - Over-level series: overs cut short (chase won, all out) are dropped as targets.
+
+---
+
+## ★ Highlight 3: player roles that didn't depend on luck (clustering)
+
+**Report sections:** §4 ML experiments (unsupervised), §7 Testing & ML validation, §11 Observations.
+**Notebook:** `notebooks/05_player_roles_and_matchups.ipynb` §4. **Figures:** 20, 22.
+
+Two flaws were found by checking the clusters against cricket knowledge and by a test, not by the metrics.
+
+### What happened
+
+| Step | What we saw |
+|---|---|
+| 1. Roadmap naming | Clusters were named greedily: archetypes in dictionary order each took their best remaining cluster, scored on centroid **ranks**. |
+| 2. Manual check | Wrong names. On the first partition the middle order (Malik, Rossouw; death share 0.25) was called **"Finisher"** while the real finishers (Khushdil, Faheem; death share 0.63) were "Lower Order". On the final partition the spinners (death share **0.11**) are called **"Death Specialist"** and the part-timers with the worst strike rate (≈ 30) "Middle-overs Controller". |
+| 3. Fix A: naming | Centroids in **z-scores** (the size of a difference counts, not just its order) and one optimal assignment of names to clusters (**Hungarian algorithm**, `scipy.optimize.linear_sum_assignment`). Archetypes rewritten after reading the centroid table and the players in each cluster. |
+| 4. Test fails | `test_names_survive_label_switching` (shuffle the players, refit, everyone should keep their role name) failed: **17% of bowlers changed role**. |
+| 5. Diagnosis | Not the names: **K-Means itself** found different partitions. The data has several local optima with almost the same inertia (batting 545.4 / 544.1 / 543.9) but very different members (**ARI down to 0.34**). With `n_init = 20` (roadmap) the result depended on the row order. Our first partition wasn't even the best one. |
+| 6. Fix B: restarts | `n_init = 500` (≈ 150 players, so still under a second per fit). The lowest-inertia partition is now found every time. |
+| 7. Lock it in | Stability (mean ARI over 10 shuffled refits) is logged as `stability_ari` and tested (> 0.9). Centroid tests check each name: the finisher cluster has the highest death share, Openers the highest powerplay share and strike rate, Controllers the lowest economy, etc. Known-player tests: Babar and Fakhar → Opener, Hafeez → Anchor, Malik → Middle Order, Khushdil → Lower-order Finisher, Shaheen → Strike Pacer, Shadab → Middle-overs Controller. |
+
+### Evidence
+
+Row-shuffle check, batting, 8 shuffles:
+
+| K-Means restarts | inertia range | min ARI vs unshuffled | mean ARI |
+|---|---|---|---|
+| 20 (roadmap) | 543.97–545.38 | **0.34** | 0.48 |
+| 500 (final) | 543.93–543.97 | 0.98 | **1.00** |
+
+Final stability: batting **0.998**, bowling **0.972**.
+
+### Why it matters
+
+- **A silhouette score says nothing about whether the names are right or the partition is reproducible.** Both flaws left
+  silhouette almost unchanged (≈ 0.25–0.27).
+- **Roles feed two other models** (association rules, fantasy recommender) and the API. An unstable partition would have
+  made every downstream result depend on the order the data was loaded in.
+- **Unsupervised models need their own tests**: stability under perturbation, centroid sanity and known examples
+  replace the held-out score that supervised models have.
+
+---
+
+## Clustering: other findings
+
+**Sections:** §4, §11.
+
+### Choice of k and method (figure 20, `reports/clustering_results.csv`)
+- 149 batters and 146 bowlers qualify (≥ 120 balls). 249 players have at least one role; 46 have both (all-rounders).
+- Silhouette is best at k = 2–3, but those only say "top order vs lower order". Best inside the interpretable range 4–6: **k = 4** for both (bat 0.274, bowl 0.257 in PCA space).
+- Scored in one common space (standardised features), at k = 4:
+
+| | CL1 K-Means, no PCA | CL2 PCA + K-Means | CL3 Ward | CL4 GMM |
+|---|---|---|---|---|
+| bat silhouette / ARI vs CL2 | 0.254 / 0.98 | 0.255 / 1 | 0.262 / 0.39 | 0.133 / 0.31 |
+| bowl silhouette / ARI vs CL2 | 0.240 / 0.93 | 0.236 / 1 | 0.257 / 0.71 | 0.201 / 0.56 |
+
+- **PCA barely changes K-Means** with only 8–9 features (ARI 0.93–0.98). Its value here: it removes duplicated information (`entry_ball` vs `death_share` r = 0.94), and it gives the 2-D map.
+- **Ward scores slightly higher but is not kept**: very different batting partition, a 9-player bowling cluster, and it can't assign a new player (`predict`).
+- **GMM** gives role probabilities: 5% of batters and 3% of bowlers have no role above 60% (e.g. Malan, Delport, Sohaib Maqsood).
+
+### PCA (figures 21, 22)
+- 4 components keep 95.6% (bat) / 94.4% (bowl) of the variance.
+- **Batting PC1 = where you bat** (entry ball +0.50, death share +0.47, powerplay share −0.44); **PC2 = aggression** (strike rate +0.57, dot % −0.55).
+- **Bowling PC1 = when you bowl** (middle share +0.50 vs death −0.42 / powerplay −0.39); **PC2 = expense** (economy +0.60, dot % −0.55).
+
+### The roles (`reports/role_centroids.csv`)
+- **Batting:** Opener (42; SR 147, avg 32: Babar, Fakhar, Rizwan), Anchor (30; SR 116, 43% dots: Hafeez, Shehzad, Malan), Middle Order (53: Malik, Rossouw, Sarfraz), Lower-order Finisher (24; entry ball ≈ 90, 63% of balls at the death: Khushdil, Faheem, Sammy and bowlers who bat at 8–10).
+- **Bowling:** Strike Pacer (58; most wickets, bowls both powerplay and death: Shaheen, Amir, Hasan Ali), Middle-overs Controller (34; economy 7.5: Shadab, Imad, Rashid), Change Bowler (21; SR 30: Malik, Nabi, Wiese), Support Seamer (33; economy 9.6: Haris Rauf, Wasim Jr, Bravo).
+- **Finding:** no separate "Death Specialist" cluster exists. In the PSL, the death overs go to the same new-ball quicks. The top order splits by **tempo** (Openers vs Anchors), not by phase.
+- **Limitation:** at k = 4 a finisher and a tail-ender who bats at 9 land in the same cluster. Roles use all seasons (descriptive), so the recommender must not treat them as pre-match information without saying so (§12).
+
+---
+
+## Association rules
+
+**Sections:** §4, §11. **Figures:** 24, 25. **Tables:** `reports/top_matchup_rules.csv`.
+
+### Setup
+- 81,123 balls faced (wides excluded), one basket each: `{phase, bat_role, bowl_role, outcome}`. Players below 120 balls are `Unclassified`: their balls stay in (supports are shares of all balls), but rules about them are dropped (a sample-size bucket, not a role).
+- min support 0.003 (≈ 240 balls), min lift 1.05, only context → outcome rules: **120 rules**.
+
+### Apriori beat FP-Growth by ~500× (AR1 vs AR2)
+- Identical 462 itemsets. Apriori **0.13 s**, mlxtend FP-Growth **≈ 70 s**.
+- **Why (opposite of the textbook):** FP-Growth wins with many items and long baskets, where Apriori generates huge candidate sets and rescans the data. Here there are 19 items and every basket has exactly 4, so Apriori has few candidates and counts each with one vectorised NumPy operation, while mlxtend's FP-Growth builds its tree in pure Python over 81k balls. **Apriori is kept**; FP-Growth runs once per training as a cross-check.
+- Apriori's default mode ran out of memory (it materialises balls × candidates × items); `low_memory=True` fixes it.
+
+### Support sweep (AR3, figure 24)
+| min support | 0.001 | 0.003 | 0.01 | 0.03 |
+|---|---|---|---|---|
+| itemsets | 665 | 462 | 247 | 114 |
+| rules | 170 | 120 | 61 | 27 |
+
+### Player level gives nothing (AR4): the evidence for roles
+- Same thresholds on named batters/bowlers: **0 rules about a batter–bowler pair**. Median pair = 5 balls, most-played pair (Babar vs Hasan Ali) = 123 balls, but 0.003 support needs ≈ 240.
+
+### Plain lift is dominated by the phase → `lift_vs_phase`
+- `{phase=death} → six` alone has lift 1.57, so death-overs matchup rules with lift ≈ 1.7 add only ≈ 1.1× beyond the phase.
+- Added **`lift_vs_phase`** = confidence ÷ P(outcome | same phase). It ranks matchups by what the roles add, and it is the API's default ranking.
+- Top matchups by `lift_vs_phase`:
+  - Lower-order Finisher vs Middle-overs Controller, middle overs → **dot: 41.5% (1.55× the middle-overs rate)**. "If their finisher comes in early, bring on the spinner."
+  - Lower-order Finisher vs Strike Pacer → six 1.47×, **and** wicket 1.46×: high risk, high reward.
+  - Opener vs Strike Pacer → four 1.37×; Anchor vs Strike Pacer → dot 1.27×.
+- Death-overs wickets (figure 25): Openers and Anchors facing Strike Pacers at the death lose wickets *less* often (0.76×, 586–1,123 balls per cell). A plausible reading (not tested): set top-order batters still in at the death are the ones in form.
+- **Association ≠ causation:** finishers batting in the middle overs usually arrive because wickets fell, which may be why they block.
+
+### Deviations from the roadmap (state them in the report)
+- Naming: z-scores + Hungarian assignment instead of greedy ranks; archetype names changed to fit the PSL clusters (no Death Specialist; Opener vs Anchor).
+- K-Means `n_init = 500` (roadmap 20) + logged stability; test thresholds are checked against the final partition.
+- Rules mined with Apriori (FP-Growth as a check); `Unclassified` rules dropped; `lift_vs_phase` added; `filter_rules(..., sort_by=)` for the API.
+- k searched over 2–8 (roadmap 3–8) for the plots; the choice is still inside 4–6.

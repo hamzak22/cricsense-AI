@@ -1,0 +1,9 @@
+,role,players,strike_rate,average,boundary_pct,dot_pct,balls_per_innings,pp_share,middle_share,death_share,entry_ball,best-known players,economy,bowling_sr,wickets_per_innings
+bat,Anchor,30,116.37,25.16,0.16,0.43,19.36,0.5,0.43,0.07,17.29,"Mohammad Hafeez, Ahmed Shehzad, CS Delport, Agha Salman, Sohail Akhtar, DR Smith",,,
+bat,Lower-order Finisher,24,134.76,16.41,0.17,0.4,8.12,0.03,0.34,0.63,89.94,"Mohammad Nawaz (3), Khushdil Shah, Faheem Ashraf, DJG Sammy, D Wiese, Shaheen Shah Afridi",,,
+bat,Middle Order,53,139.46,27.79,0.18,0.34,15.83,0.15,0.6,0.26,53.54,"Shoaib Malik, RR Rossouw, Sarfraz Ahmed, Shadab Khan, Azam Khan, Imad Wasim",,,
+bat,Opener,42,147.01,31.82,0.22,0.37,19.9,0.56,0.38,0.06,9.52,"Babar Azam, Fakhar Zaman, Mohammad Rizwan, Kamran Akmal, Shan Masood, JM Vince",,,
+bowl,Change Bowler,21,,,0.15,0.32,,0.19,0.73,0.09,,"D Wiese, Hassan Khan, Shoaib Malik, Mohammad Nabi, Iftikhar Ahmed, Sikandar Raza",8.03,30.34,0.59
+bowl,Middle-overs Controller,34,,,0.14,0.36,,0.2,0.7,0.11,,"Shadab Khan, Imad Wasim, Mohammad Nawaz (3), Usama Mir, Shahid Afridi, Imran Tahir",7.53,18.96,1.08
+bowl,Strike Pacer,58,,,0.2,0.37,,0.45,0.26,0.29,,"Hasan Ali, Shaheen Shah Afridi, Mohammad Amir, Wahab Riaz, Faheem Ashraf, Sohail Tanvir",8.62,17.57,1.24
+bowl,Support Seamer,33,,,0.21,0.28,,0.18,0.57,0.24,,"Haris Rauf, Mohammad Wasim, Abbas Afridi, Salman Irshad, Arshad Iqbal, Aamer Jamal",9.58,20.84,0.9
