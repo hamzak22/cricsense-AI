@@ -1,0 +1,5 @@
+model,id,train_rmse,valid_rmse,valid_mae,valid_r2,valid_precision_at_11,valid_ndcg_at_11,valid_points_captured,valid_xi_captured
+form5,RS1,35.383,37.43,29.369,-0.188,0.554,0.574,0.673,0.619
+career_mean,RS2,34.234,35.636,27.688,-0.077,0.551,0.573,0.677,0.613
+ridge,RS3,31.926,33.758,26.075,0.033,0.579,0.591,0.715,0.639
+lgbm,RS4,29.474,34.306,26.418,0.002,0.576,0.582,0.692,0.628

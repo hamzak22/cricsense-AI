@@ -292,3 +292,62 @@ Final stability: batting **0.998**, bowling **0.972**.
 - K-Means `n_init = 500` (roadmap 20) + logged stability; test thresholds are checked against the final partition.
 - Rules mined with Apriori (FP-Growth as a check); `Unclassified` rules dropped; `lift_vs_phase` added; `filter_rules(..., sort_by=)` for the API.
 - k searched over 2–8 (roadmap 3–8) for the plots; the choice is still inside 4–6.
+
+---
+
+## ★ Highlight 4: the simpler model wins (fantasy recommender)
+
+**Report sections:** §4 ML experiments, §11 Observations. **Figures:** 26–29. **Tables:**
+`reports/recommender_results.csv`, `reports/recommender_examples.csv`. **Notebook:** `06_fantasy_recommender.ipynb`.
+
+### Setup
+- Label: fantasy points (simplified public T20 rules) for **7,858 player-matches**; median 30, mean 39, max 276; 9% score
+  exactly 4 (in the XI, did nothing). Mean split: batting 17.2, bowling 14.8, fielding 3.1, appearance 4.
+- Features from past matches only (`shift(1)`): form5, form10, career_mean, matches_played, venue_mean, opp_mean + Day 5 roles.
+  Cold start → prior = **30** (median of the training seasons only).
+- Rows: train 6,119 / valid 727 / test 946. XI rules: 11, ≤ 7 per team, ≥ 3 batters (Opener/Anchor/Middle Order), ≥ 3 bowlers.
+
+### Results (validation 2025)
+| ID | Scorer | train RMSE | valid RMSE | precision@11 | NDCG@11 | points captured | XI captured (C/VC) |
+|---|---|---|---|---|---|---|---|
+| RS1 | form5 | 35.4 | 37.4 | 0.554 | 0.574 | 0.673 | 0.619 |
+| RS2 | career mean | 34.2 | 35.6 | 0.551 | 0.573 | 0.677 | 0.613 |
+| **RS3** | **Ridge (α = 100)** | 31.9 | **33.8** | **0.579** | **0.591** | **0.715** | **0.639** |
+| RS4 | LightGBM | 29.5 | 34.3 | 0.576 | 0.582 | 0.692 | 0.628 |
+
+**Test 2026 (Ridge refit on 2016–2025):** points captured **0.706** vs form baseline 0.677; NDCG@11 0.627; precision@11 0.556;
+constrained XI with captain/VC = **66%** of the best XI in hindsight (form XI 63%); our XI beats the form XI in 63% of matches.
+No test match failed the XI rules.
+
+### Why it matters
+- **Ridge beats LightGBM.** LightGBM's train–valid RMSE gap is 4.8 against Ridge's 1.8: with a noisy target, the trees fit
+  noise. The signal is close to linear (better form → slightly more points). Viva line: *model complexity must match the
+  signal-to-noise ratio, not the size of the dataset.*
+- **R² ≈ 0.03 is not a failure.** The best single feature correlates only ≈ 0.12 with next-match points. One match is mostly
+  luck; the task is ranking 22 players a little better than form does, and the ranking metrics show it does.
+- **Multicollinearity, visible in the weights:** `career_mean` gets a *negative* weight (−1.9) next to positive form5/form10
+  (+1.7/+1.6). Same information over different windows; Ridge's L2 penalty keeps these correlated weights small and stable.
+- **Leakage demo:** rebuilding form5 *without* `shift(1)` lifts validation points captured from 0.673 to **0.836** and NDCG
+  from 0.574 to 0.775: fake numbers from reading the answer. `test_point_in_time_no_leakage` guards it.
+
+## Recommender: other findings
+
+- **Role is the biggest weight:** Opener ≈ +9 points, no batting role ≈ −6.6, no bowling role ≈ −7.1, Strike Pacer /
+  Middle-overs Controller ≈ +4.3. Openers average 49 points in 2026, Anchors 30.
+- **Captain is the weak spot:** our captain's true rank averages 9.2 of 22 (random 11.5); in the true top 3 only **23%** of
+  2026 matches. One player's single-match points are mostly luck, and the captain doubles them.
+- **Popularity bias:** the XI for the last 2026 fixture held 7 openers; the same top-order players are picked in 11–13 of 43
+  test matches. Only the ≥ 3 batters minimum forces balance; a per-role *maximum* would fix it (future work).
+- **Cold start works but is pessimistic:** an unknown debutant gets the prior but no role, so ranks ≈ 21/22. Future work: let
+  the caller pass a role for unknown players.
+- **Alpha barely matters for ranking:** valid points captured 0.711–0.715 across α = 0.1 … 1000.
+- **Greedy vs ILP:** greedy selection; the exact optimum is an integer linear program (PuLP), future work.
+
+### Deviations from the roadmap (state them in the report)
+- Scope: RS3 = **Ridge** (linear-model scope), RS4 = LightGBM as challenger (roadmap: RS3 LightGBM, RS4 LambdaRank).
+- Baselines wrapped as `ColumnScorer`, so all four candidates go through the same evaluation and selection; the winner is
+  chosen on validation points captured.
+- Added `xi_captured` (full product with constraints and C/VC, against the same rules applied to true points).
+- `is_batter` excludes the "Lower-order Finisher" cluster (mostly bowlers who bat 8–10); `select_xi` raises if a minimum
+  cannot be met instead of silently returning an XI that breaks the rules.
+- Limitation kept: roles come from all seasons (a little future information).
