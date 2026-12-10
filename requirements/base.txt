@@ -6,3 +6,7 @@ pyarrow==26.0.1
 scikit-learn==1.7.2     # deepchecks 0.19.1 breaks on sklearn >=1.8 (max_error scorer removed)
 lightgbm==4.7.0
 joblib==1.6.0
+# FastAPI 0.165 (our API and Prefect's server) calls opentelemetry's get_logger with a
+# positional `version`; opentelemetry 1.46 made it keyword-only -> every request 500s.
+opentelemetry-api<1.46
+opentelemetry-sdk<1.46

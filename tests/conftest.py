@@ -1,9 +1,15 @@
+import os
 from pathlib import Path
 
-import pandas as pd
-import pytest
+# Tests must not write into the project's MLflow database or prediction log.
+# (Individual tests re-enable MLflow against a temporary database.)
+os.environ.setdefault("MLFLOW_DISABLE", "1")
+os.environ.setdefault("PREDICTION_LOG_DISABLE", "1")
 
-from cricket.ingest.parser import load_match_file
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+
+from cricket.ingest.parser import load_match_file  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures"
 

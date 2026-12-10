@@ -283,6 +283,7 @@ def train_score(deliveries: pd.DataFrame, matches: pd.DataFrame) -> dict:
         "model": final,
         "model_name": best,
         "features": final.features,
+        "venues": sorted(df.venue.dropna().unique().tolist()),   # API: flag unseen grounds
         "metrics": {**test_metrics, "heuristic_mae": heuristic_test["mae"],
                     "interval_coverage": cov["coverage"], "interval_width": cov["width"]},
         "primary_metric": ("mae", False),

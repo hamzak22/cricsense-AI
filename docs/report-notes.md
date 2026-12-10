@@ -351,3 +351,71 @@ No test match failed the XI rules.
 - `is_batter` excludes the "Lower-order Finisher" cluster (mostly bowlers who bat 8–10); `select_xi` raises if a minimum
   cannot be met instead of silently returning an XI that breaks the rules.
 - Limitation kept: roles come from all seasons (a little future information).
+
+## Day 7: experiment tracking, model registry and the Prefect pipeline
+
+### What exists now
+- **Tracking:** every candidate run goes to `reports/experiments.csv` (176 runs so far, 7 tasks) **and** MLflow
+  (`mlruns.db`, one experiment per task, 71 runs from two pipeline runs). `mlflow ui --backend-store-uri sqlite:///mlruns.db`.
+  MLflow is driven through `MlflowClient` with explicit run ids because the flow trains tasks in parallel threads and
+  `mlflow.start_run()` keeps a global "active run". An MLflow failure is a warning, never a training failure (tested).
+- **Registry:** `models/<task>/v<UTC timestamp>/{bundle.joblib, metadata.json}` + `production.json`. Metadata = metrics,
+  data hash, git SHA, library versions, features. Bundles are 26–201 KB because training DataFrames are stripped
+  (`TRANSIENT_KEYS`).
+- **Pipeline:** `python -m flows.training_flow` = ingest → validate → persist → 6 trainings (4 concurrent) → DeepChecks gate
+  (placeholder until Day 9) → register → Discord. Full run **3 min 10 s**; `--fast` skips the FP-Growth cross-check.
+
+### Champion/challenger done fairly (the roadmap's "honest caveat", implemented)
+Before promoting, `register` **re-scores the current champion on the challenger's test set** and compares the two on the
+same data; the stored value is only a fallback (clustering, or a champion whose features changed). On the second run the
+re-scored champions matched the challengers exactly (AUC 0.9198, MAE 13.99, 3.56, points captured 0.706): same data hash +
+fixed seeds = bit-for-bit reproducible training, itself a reproducibility result. Ties promote ("at least as good").
+
+### Reliability results (`reports/reliability.csv`, 50 runs each, 30% simulated failure per attempt)
+| retries | succeeded | measured | theory 1 − 0.3^(r+1) |
+|---|---|---|---|
+| 0 | 33/50 | 0.66 | 0.700 |
+| 1 | 47/50 | 0.94 | 0.910 |
+| 3 | 50/50 | 1.00 | 0.992 |
+
+Demo 1 (`SIMULATE_FLAKY_INGEST=1`): ingest failed, "Retry 1/3 will start 2 second(s) from now", completed, flow ✅.
+Demo 2 (one ball edited to 9 runs off the bat): `validate` fails with no retries, flow Failed, ❌ hook fires, **nothing
+registered and nothing written to `data/processed`** (tested in `test_flow_fails_on_bad_data`).
+
+### Deviations from the roadmap (state them in the report)
+- **Validate before persist:** the roadmap's `ingest` wrote Parquet before validation; ours writes only validated data.
+- `validate` reuses Day 2's `validate_tables` + `dataset_errors` (one source of truth) and raises `DataValidationError`.
+- The time-series task registers TS0–TS3 (`train_next_over`); the ARIMA trend analysis stays a notebook analysis.
+- DeepChecks gate is a placeholder hook until Day 9.
+- **Environment fix:** OpenTelemetry pinned `<1.46`. 1.46 made `get_logger(version=...)` keyword-only and FastAPI 0.165's
+  built-in telemetry passes it positionally, so Prefect's local server answered every request with 500 and the flow could
+  not start. Found on the first flow run; recorded in `requirements/base.txt`.
+- Prefect warns that task timeouts cannot interrupt a thread mid-computation (thread task runner); the timeout still marks
+  the task failed once the blocking call returns. Process-based runners would be needed for a hard kill.
+
+## Day 8: FastAPI service
+
+- 15 endpoints; three input types: JSON bodies, numeric query params (`/predict/win-probability/quick`) and multipart file
+  uploads (Cricsheet JSON → ball-by-ball win-probability curve; CSV → batch final-score predictions with per-row errors).
+- Models load once at startup (lifespan) into `app.state.store`; endpoints get it through `Depends(get_store)`, which the
+  tests replace with a fake store (46 endpoint tests run with no trained model).
+- **Decided states are answered, not rejected:** the roadmap returned 422 for score ≥ target; we route through the Day 3
+  rule layer (`predict_win_prob`), so target reached → 1.0, all out → 0.0, with `decided: true` in the response.
+  Impossible states (11 wickets, ball 121) are still 422.
+- Logging: one line per request (`rid`, method, path, status, ms) + `X-Request-ID` / `X-Process-Time-ms` headers; every
+  prediction appended to `logs/predictions.jsonl` (raw material for drift monitoring).
+- `/admin/reload` is disabled unless `ADMIN_TOKEN` is set (the roadmap version accepted an empty token when the variable was
+  unset) and compares with `secrets.compare_digest`.
+
+### Latency (`reports/api_latency.csv`, uvicorn 1 worker, 300 requests, laptop)
+| case | p50 ms | p95 ms |
+|---|---|---|
+| POST /predict/win-probability (model in memory) | 4.2 | 5.3 |
+| POST /predict/final-score | 5.0 | 6.0 |
+| POST /predict/next-overs (16 recursive predictions) | 22.3 | 27.6 |
+| win prob with the model loaded per request (no HTTP) | 6.8 | 8.2 |
+| loading all 6 production bundles | 49.7 | 101.8 |
+
+Honest reading: our bundles are small (≤ 201 KB), so per-request loading of one model costs only ~7 ms extra, not the
+"hundreds of ms" the roadmap expected; loading the whole store costs ~50–100 ms, which is what a naive app would pay on
+every request. Startup loading still makes latency independent of model size and removes disk I/O from the request path.
