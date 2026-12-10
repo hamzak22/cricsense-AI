@@ -130,6 +130,7 @@ def train_win_prob(deliveries: pd.DataFrame, matches: pd.DataFrame) -> dict:
         "model": final,
         "model_name": best,
         "features": feats,
+        "venues": sorted(df.venue.dropna().unique().tolist()),   # API: flag unseen grounds
         "metrics": test_metrics,
         "primary_metric": ("roc_auc", True),
         # Extras used by the DeepChecks gate and the notebook (not saved with the model).

@@ -1,0 +1,6 @@
+case,n,p50_ms,p95_ms,mean_ms,throughput_rps
+POST /predict/win-probability (model in memory),300,4.2,5.32,4.36,229.16
+POST /predict/final-score (model in memory),300,5.01,5.96,5.07,197.08
+POST /predict/next-overs (model in memory),300,22.26,27.62,22.97,43.53
+"win-probability, model loaded per request (no HTTP)",30,6.79,8.19,10.01,99.91
+load all 6 production bundles (startup cost),10,49.67,101.76,66.48,15.04

@@ -125,10 +125,10 @@ nbformat==5.11.1
 nest-asyncio2==1.7.4
 numpy==2.4.6
 oauthlib==4.0.1
-opentelemetry-api==1.46.0
-opentelemetry-proto==1.46.0
-opentelemetry-sdk==1.46.0
-opentelemetry-semantic-conventions==0.67b0
+opentelemetry-api==1.45.3
+opentelemetry-proto==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-semantic-conventions==0.66b3
 orjson==3.13.0
 overrides==7.7.0
 packaging==26.4
