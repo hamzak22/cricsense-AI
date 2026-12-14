@@ -419,3 +419,70 @@ registered and nothing written to `data/processed`** (tested in `test_flow_fails
 Honest reading: our bundles are small (≤ 201 KB), so per-request loading of one model costs only ~7 ms extra, not the
 "hundreds of ms" the roadmap expected; loading the whole store costs ~50–100 ms, which is what a naive app would pay on
 every request. Startup loading still makes latency independent of model size and removes disk I/O from the request path.
+
+## Day 9: testing strategy and the DeepChecks quality gate
+
+- **318 tests:** 176 unit, 46 API with fake models, 4 full-dataset, 84 ML, 8 API integration. Coverage 73% from the fast
+  tier alone (`pytest -m "not integration and not slow"`, 222 tests, 85 s), 91.2% for the full suite (318 tests, 4 min 12 s).
+  CI fails below 70% (`fail_under` in `pyproject.toml`).
+- **Gate** (`src/cricket/evaluation/deepchecks_suite.py`), run by the Prefect flow between training and registration, on the
+  four supervised models (train ≤ 2025, test 2026). Blocking: MixedNulls, IsSingleValue, StringMismatch,
+  FeatureLabelCorrelation (PPS < 0.9), SingleDatasetPerformance (floor), TrainTestPerformance (degradation < 15%).
+  Warning only: FeatureDrift, LabelDrift, PredictionDrift (score < 0.2) → HTML report + Discord ⚠️.
+- Floors match `tests/ml`: win prob AUC ≥ 0.88 (0.920), final score MAE ≤ 15.5 (13.99), next over MAE ≤ 4.0 (3.56),
+  recommender MAE ≤ 27 (24.8; form5 baseline 29.4 on validation). All four pass; gate takes ~33 s.
+- Evidence: `reports/deepchecks_gate.csv` (one row per condition) and `reports/deepchecks/*.html` (git-ignored; 5–35 MB each
+  because plotly 6 inlines its library into every chart).
+
+### Drift found between ≤ 2025 and 2026 (warnings, not blockers)
+| model | finding (score) | explanation from the data |
+|---|---|---|
+| win prob | current_rr (0.22, KS) | mean run rate 7.85 → 8.69; chase win rate 53.5% → 64.7% |
+| final score | venue (0.61, Cramér's V); label (0.20) | 2026 played only in Karachi (52%) and Lahore (48%), 7 grounds before; mean total 170 → 179 |
+| next over | prediction drift (0.23) | predictions 8.6 → 9.3 runs/over, actual 9.1: the model follows the faster lags |
+| recommender | bat_role (0.20) | Anchors 8.4% → 1.8% of rows; players without a batting role 33% → 43% |
+
+Full suites (`python -m cricket.evaluation.deepchecks_suite`, win prob): **ConflictingLabels 1.6%** of rows (same chase state,
+different result: randomness of sport, kept out of the gate); **multivariate drift** domain-classifier AUC 0.65 (win prob,
+75% of it current_rr) and 0.80 (final score, venue only); **weak segment** required rate 10.2–12.6 with 9+ wickets in hand:
+accuracy 0.34 vs 0.82 overall on 7.8% of 2026, i.e. big early chases succeeded much more often in 2026. This is the Day 3
+calibration drift, now found independently by a tool.
+
+### The gate catches what it should (negative tests, `tests/ml/test_deepchecks_gate.py`)
+| injected fault | caught by | result |
+|---|---|---|
+| DummyClassifier (prior) | SingleDatasetPerformance (AUC 0.5) | blocked |
+| unpruned DecisionTree | TrainTestPerformance + performance floor | blocked |
+| leak = label | FeatureLabelCorrelation (PPS 1.0) | blocked |
+| runs_needed + 40 in test | FeatureDrift: runs_needed (0.29) | warned only, models pass |
+
+### Deviations from the roadmap (state them in the report)
+- **The gate's first run failed, correctly read as a false positive:** IsSingleValue on the next-over test set flagged `year`,
+  which is constant in a one-season test set by design (and "drifts" by 1.0). `year` is declared the split column and skipped
+  by IsSingleValue and FeatureDrift only; a real constant column still blocks (unit-tested).
+- **TrainTestPerformance compares each model on its own metric** (AUC / MAE). With DeepChecks' default scorers win prob would
+  be blocked: class-0 precision falls 15% (0.81 → 0.69) because of label drift (more chases won), not overfitting. On AUC
+  the "degradation" is −1.75% (test is better).
+- Recommender added to the gate (the roadmap gated only win prob and final score); timeseries too.
+- **DeepChecks 0.19.1 + NumPy 2:** its checks fail to import (`np.Inf`, `np.NINF`, `np.NaN` were removed in NumPy 2). The
+  three aliases are restored before importing DeepChecks, instead of pinning numpy<2 project-wide.
+- DeepChecks' `save_as_html` never overwrites (writes `win_prob_gate (1).html`); reports are serialised by our code.
+- DeepChecks 0.19 measures numeric drift with Kolmogorov–Smirnov (the roadmap says Wasserstein) and categorical with Cramér's V.
+
+## Day 11: CI/CD with GitHub Actions (Docker moved to the end)
+
+- `.github/workflows/ci-cd.yml`: quality (ruff lint) → tests (fast tier + coverage ≥ 70%) ∥ data-validation (pandera,
+  Parquet build, `pytest -m slow`) → train (Prefect flow incl. DeepChecks gate; uploads `models/` + reports) → ml-tests
+  (`pytest -m integration` on the downloaded models) → notify (Discord, always).
+- Triggers: push and PR to main, weekly cron (Mon 03:00 UTC, continuous training), `workflow_dispatch` (manual retrain).
+- `PIP_CONSTRAINT=requirements/lock.txt`: CI installs exactly the laptop's versions (lock = pip freeze; Windows-only pins are
+  ignored on Linux because nothing requests them).
+- `concurrency` cancels superseded runs; `permissions: contents: read`; Discord webhook only from GitHub Secrets.
+
+### Deviations from the roadmap (state them in the report)
+- **Docker and deploy jobs postponed:** Docker Desktop is not installed on the development machine, so the Docker module was
+  moved to the end of the schedule. The workflow has a placeholder; GitHub's runners have Docker, so the jobs can be added
+  without local Docker.
+- **`ruff format --check` not enforced:** 47 files were never formatted by ruff and reformatting rewrites hand-aligned
+  comments. Lint (`ruff check`) is enforced.
+- To record after the first run on GitHub: cold vs warm pipeline duration, blocked-PR screenshot, manual-dispatch run.

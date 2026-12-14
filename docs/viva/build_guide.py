@@ -1,12 +1,13 @@
-"""Build CricSense_Viva_Guide_Days1-8.pdf: Days 1-6 guide + Part II (Days 7-8, MLOps).
+"""Build the viva study guide: Days 1-6 guide + Part II (MLOps, Days 7-9 and 11).
 
 The Days 1-6 PDF is kept as it is (its pages 4-25); this script writes a new cover,
 a contents page covering both parts, and the Part II chapters in the same style,
-then merges them.
+then merges them. Day 10 (Docker) is scheduled last; add its chapter here when done
+and update OUT, DAYS and the cover.
 
 Needs reportlab and pypdf (not project dependencies; use any Python):
     pip install reportlab pypdf
-    python docs/viva/build_guide_days7_8.py
+    python docs/viva/build_guide.py
 """
 
 import io
@@ -37,7 +38,9 @@ from reportlab.platypus import (
 
 HERE = Path(__file__).resolve().parent
 PART1 = HERE / "CricSense_Viva_Guide_Days1-6.pdf"
-OUT = HERE / "CricSense_Viva_Guide_Days1-8.pdf"
+OUT = HERE / "CricSense_Viva_Guide_Days1-9_11.pdf"
+DAYS = "Days 1–9 and 11"            # Day 10 (Docker) moved to the end of the project
+PART2_DAYS = "Days 7–9, 11"
 FIRST_PART2_PAGE = 26          # Part I occupies pages 1-25
 
 # ---------------------------------------------------------------- style
@@ -648,8 +651,314 @@ def chapter11():
     return s
 
 
+# ---------------------------------------------------------------- Day 9 and Day 11
+def ci_diagram():
+    d = Drawing(WIDTH, 150)
+
+    def box(x, y, w, label, note, fill=colors.HexColor("#EAF2FB"), h=34):
+        d.add(Rect(x, y, w, h, rx=4, ry=4, fillColor=fill, strokeColor=HEAD, strokeWidth=0.8))
+        d.add(String(x + w / 2, y + h - 13, label, fontName="Calibri-Bold", fontSize=9,
+                     textAnchor="middle", fillColor=INK))
+        d.add(String(x + w / 2, y + 7, note, fontName="Calibri", fontSize=7.3,
+                     textAnchor="middle", fillColor=GREY))
+
+    def arrow(x1, y1, x2, y2):
+        d.add(Line(x1, y1, x2, y2, strokeColor=GREY, strokeWidth=0.9))
+        d.add(Polygon([x2, y2, x2 - 6, y2 + 3, x2 - 6, y2 - 3], fillColor=GREY, strokeColor=GREY))
+
+    box(0, 80, 66, "quality", "ruff lint")
+    box(88, 112, 84, "tests", "unit + mocked API")
+    box(88, 48, 84, "data-validation", "pandera, 357 matches")
+    box(194, 80, 84, "train", "Prefect + DeepChecks")
+    box(300, 80, 76, "ml-tests", "thresholds, API")
+    box(398, 80, 74, "notify", "Discord pass / fail")
+    arrow(66, 97, 88, 129)
+    arrow(66, 97, 88, 65)
+    arrow(172, 129, 194, 97)
+    arrow(172, 65, 194, 97)
+    arrow(278, 97, 300, 97)
+    arrow(376, 97, 398, 97)
+    grey = colors.HexColor("#F4F4F4")
+    box(194, 4, 84, "docker", "build · smoke · GHCR", fill=grey)
+    box(300, 4, 76, "deploy", "Render + live smoke", fill=grey)
+    arrow(278, 21, 300, 21)
+    d.add(String(WIDTH - 4, 18, "added with Docker", fontName="Calibri-Italic", fontSize=8,
+                 textAnchor="end", fillColor=GREY))
+    return d
+
+
 def chapter12():
-    s = [PageBreak(), P("12. MLOps quick-revision question bank", "h1")]
+    s = [PageBreak(), P("12. Day 9: testing strategy and the DeepChecks quality gate", "h1"),
+         P("<b>Question:</b> how do we catch broken data, leaky features, weak or overfit models "
+           "and drift <b>automatically</b>, before a model reaches production? This is "
+           "<b>Objective 4</b> of the brief (DeepChecks: integrity, drift, performance, a gate in "
+           "CI/CD) and the “unit tests and ML tests” part of Objective 2."),
+         *open_code(["src/cricket/evaluation/deepchecks_suite.py", "flows/training_flow.py",
+                     "tests/ml/test_deepchecks_gate.py", "tests/unit/test_gate_logic.py",
+                     "reports/deepchecks_gate.csv", "reports/deepchecks/*.html"]),
+         P("12.1 The testing pyramid (318 tests)", "h2"),
+         P("Many fast, cheap tests at the bottom; fewer slow, expensive ones at the top. Each layer "
+           "runs in its own CI job, and a layer only runs if the cheaper one below passed."),
+         *table(["Layer", "Folder", "Tests", "Needs", "What it proves"], [
+             ["Unit", "tests/unit", "176", "nothing", "parser, features, fantasy points, selection, "
+              "registry, flow hooks, gate logic on synthetic data"],
+             ["API (mocked)", "tests/api/test_endpoints.py", "46", "fake models",
+              "status codes 200/400/403/404/413/422/503, uploads, headers"],
+             ["Data", "tests/data + validation.run", "4", "full dataset",
+              "schemas and business rules on all 357 matches"],
+             ["ML", "tests/ml", "84", "real training", "thresholds, beats-baseline, behavioural "
+              "tests, reproducibility, the gate's negative tests"],
+             ["API (integration)", "tests/api/test_integration.py", "8", "trained models",
+              "real models behind real endpoints"],
+         ], [1.5, 2.4, 0.7, 1.3, 4]),
+         P("<b>Markers</b> select the layers: " + C('pytest -m "not integration and not slow"')
+           + " (fast, 222 tests, 85 s), " + C("pytest -m slow") + ", " + C("pytest -m integration")
+           + ". <b>Coverage</b> (share of lines executed): 73% from the fast tier alone, 91% for "
+           "the full suite; CI fails below 70% (" + C("fail_under") + " in pyproject.toml). "
+           "Coverage shows a line <i>ran</i>, not that it is <i>right</i>: the assertions on "
+           "hand-computed results and the behavioural tests check correctness."),
+         P("12.2 Behavioural ML tests (the CheckList idea)", "h2"),
+         P("From Ribeiro et al. (ACL 2020), adapted to tabular models. Accuracy alone can hide a "
+           "model that behaves absurdly in situations the test set rarely contains."),
+         *table(["Type", "Meaning", "Our examples"], [
+             ["MFT (minimum functionality)", "obvious cases must be right",
+              "1 needed off 30 balls with 9 wickets → P(win) &gt; 0.95; all out → loss"],
+             ["INV (invariance)", "irrelevant changes must not move the output",
+              "old vs new name of the Karachi ground → same prediction (win prob and score)"],
+             ["DIR (directional)", "a change must move the output a known way",
+              "more runs needed → lower P(win); each extra wicket → lower projected score"],
+             ["Thresholds / baselines", "minimum quality, and better than the simple rule",
+              "AUC ≥ 0.88; score MAE ≤ 15.5 and below the run-rate heuristic"],
+             ["Sanity / determinism", "no leakage, same output twice",
+              "AUC &lt; 0.95 (higher would mean leakage); retraining gives identical predictions"],
+         ], [2.1, 2.6, 5]),
+         P("12.3 The DeepChecks gate: what blocks and what only warns", "h2"),
+         P("DeepChecks runs <b>checks</b> on a train and a test <b>Dataset</b> plus the model; a "
+           "<b>condition</b> on a check turns its result into pass/fail. We build two suites per "
+           "supervised model (train = seasons up to 2025, test = 2026). The Prefect flow runs them "
+           "after training and before " + C("register") + ":"),
+         *table(["Check", "Catches", "Condition", "Effect"], [
+             ["MixedNulls", "two kinds of missing value in one column", "≤ 1 null type", "BLOCK"],
+             ["IsSingleValue", "a column with one value (broken join)", "not constant", "BLOCK"],
+             ["StringMismatch", "“Lahore” vs “lahore ” variants", "no variants", "BLOCK"],
+             ["FeatureLabelCorrelation", "leakage: one feature predicts the label alone",
+              "PPS &lt; 0.9", "BLOCK"],
+             ["SingleDatasetPerformance", "a weak model", "floor per task (below)", "BLOCK"],
+             ["TrainTestPerformance", "overfitting", "train→test drop &lt; 15%", "BLOCK"],
+             ["FeatureDrift, LabelDrift, PredictionDrift", "the world changed",
+              "drift score &lt; 0.2", "WARN"],
+         ], [2.6, 3, 2, 0.9]),
+         *table(["Model", "Gate floor (2026 test)", "Achieved", "Same floor in tests/ml"], [
+             ["Win probability", "ROC AUC ≥ 0.88", "0.920", "yes"],
+             ["Final score", "MAE ≤ 15.5 runs", "13.99", "yes"],
+             ["Next-over runs", "MAE ≤ 4.0 runs", "3.56", "yes"],
+             ["Fantasy recommender", "MAE ≤ 27 points", "24.8 (form5 baseline 29.4)", "new"],
+         ], [2.2, 2.4, 2.4, 2]),
+         P("<b>Failure path:</b> a blocking failure raises " + C("GateFailure") + " → the task "
+           "fails → the flow ends Failed → Discord failure alert → nothing is registered and the API keeps "
+           "the last good models. <b>Warning path:</b> drift findings go to the HTML report, "
+           + C("reports/deepchecks_gate.csv") + " and a Discord drift warning; the models are still "
+           "registered. Clustering and association rules have no label, so they skip the gate."),
+         P("<b>Policy to defend:</b> drift is a warning, not a blocker, because retraining on "
+           "recent data <i>is</i> the cure for drift. Blocking would keep the older, more drifted "
+           "model in production. Integrity, leakage and performance failures mean the new model is "
+           "broken, so they block."),
+         P("12.4 Drift: the types, how it is measured, what we found", "h2"),
+         *table(["Type", "What changes", "Cricket example"], [
+             ["Data / covariate drift", "P(X), the inputs", "run rates rise (scoring inflation)"],
+             ["Label / prior drift", "P(y), the outcomes", "chasing teams win more often"],
+             ["Concept drift", "P(y | X), the relationship",
+              "the same score at over 10 now ends in a higher total"],
+             ["Prediction drift", "the model's outputs", "a symptom of either of the above"],
+         ], [2.2, 2.3, 4.5]),
+         P("DeepChecks 0.19 measures numeric drift with the <b>Kolmogorov–Smirnov</b> statistic "
+           "(largest gap between the two cumulative distributions, 0 to 1) and categorical drift "
+           "with <b>Cramér's V</b> (0 to 1). Other common measures: Wasserstein (earth mover's) "
+           "distance and PSI. <b>Multivariate drift</b> trains a <i>domain classifier</i> to tell "
+           "train rows from test rows: AUC 0.5 means they look the same."),
+         *table(["Model", "Finding (score)", "Why, in the data"], [
+             ["Win probability", "current_rr (0.22)", "mean run rate 7.85 → 8.69 in 2026; "
+              "chase win rate 53.5% → 64.7%"],
+             ["Final score", "venue (0.61), label (0.20)", "2026 was played only in Karachi and "
+              "Lahore (7 grounds before); mean total 170 → 179"],
+             ["Next-over runs", "predictions (0.23)", "predicted 8.6 → 9.3 runs/over, actual 9.1: "
+              "the model correctly follows the faster lags"],
+             ["Recommender", "bat_role (0.20)", "Anchors 8.4% → 1.8% of rows; more players "
+              "without a batting role yet"],
+         ], [1.7, 2.2, 5.2]),
+         P("12.5 Testing the tests: does the gate actually catch problems?", "h2"),
+         P("A gate that never fails proves nothing. Each negative test injects one known fault "
+           "into the real win-probability result and checks that the <b>intended</b> check fires:"),
+         *table(["Injected fault", "Caught by", "Result"], [
+             ["none (the real model)", "—", "passes, HTML reports written"],
+             ["DummyClassifier (always the base rate)", "SingleDatasetPerformance (AUC 0.5)",
+              "blocked"],
+             ["unpruned DecisionTree (memorises)", "TrainTestPerformance + performance floor",
+              "blocked"],
+             ["feature leak = label", "FeatureLabelCorrelation (PPS 1.0)", "blocked"],
+             ["runs_needed + 40 in the test season", "FeatureDrift: runs_needed (0.29)",
+              "warned, not blocked"],
+         ], [3.2, 3.6, 1.8]),
+         P("Eight more unit tests run the gate on small synthetic data in seconds (constant column, "
+           "weak model, split column, drift, skipped tasks, missing keys), so CI's fast job covers "
+           "the gate code without trained models."),
+         P("12.6 Highlight: what the gate taught us on its first runs", "h2"),
+         *table(["Finding", "What we did"], [
+             ["The first run <b>failed</b>: IsSingleValue on the next-over model's test set. "
+              "The column was " + C("year") + ": the test set is one season, so year is constant "
+              "by design (and “drifts” by 1.0).",
+              "Declared " + C("year") + " the split column and excluded it from those two checks, "
+              "with the reason in the code. A real constant column still blocks (tested)."],
+             ["DeepChecks' default train/test comparison would block win probability: class-0 "
+              "precision falls 15% (0.81 → 0.69).",
+              "That drop comes from label drift (more chases won in 2026), not overfitting. Each "
+              "model is compared on its own metric instead (AUC: −1.75%, i.e. no drop)."],
+             ["DeepChecks 0.19.1 does not import on NumPy 2 (" + C("np.Inf") + " was removed).",
+              "Restored the three removed aliases before importing it, instead of downgrading NumPy "
+              "for the whole project. Like the scikit-learn 1.7.2 pin, written down with the reason."],
+             ["Its HTML export never overwrites (writes “win_prob_gate (1).html”).",
+              "Write the HTML ourselves so each run replaces its reports."],
+         ], [4.5, 4.5]),
+         P("12.7 The full DeepChecks suites (evidence for the report)", "h2"),
+         P(C("python -m cricket.evaluation.deepchecks_suite") + " also runs the three complete "
+           "built-in suites on win probability and final score:"),
+         *table(["Suite", "Did not pass", "Reading"], [
+             ["data_integrity", "ConflictingLabels (1.6% of rows)", "identical chase states with "
+              "different results: the randomness of sport, not a data bug; not in the gate"],
+             ["train_test_validation", "Feature + Multivariate Drift", "domain-classifier AUC "
+              "0.65 (win prob, driven by current_rr) and 0.80 (final score, venue only)"],
+             ["model_evaluation", "Weak Segments", "required rate 10.2–12.6 with 9+ wickets in hand: "
+              "accuracy 0.34 vs 0.82 overall (7.8% of 2026). Big early chases succeeded far more "
+              "often in 2026: the Day 3 calibration drift, found again by a tool"],
+         ], [2, 2.6, 5]),
+    ]
+    s += questions([
+        ("What is the difference between data drift and concept drift? Which do you have?",
+         "Data drift: the inputs change (higher run rates). Concept drift: the input→output "
+         "relationship changes (the same state now wins more often). We have both, from scoring "
+         "inflation; the season split and retraining address them."),
+        ("How does DeepChecks measure drift here?",
+         "Kolmogorov–Smirnov for numeric features, Cramér's V for categorical ones, a domain "
+         "classifier for multivariate drift. Scores above 0.2 fail the condition."),
+        ("Why does drift not block deployment?",
+         "Retraining on recent data fixes drift; blocking would keep the more drifted model live. "
+         "Drift is reported to a human. Broken data, leakage and weak or overfit models block."),
+        ("How do you know your gate can catch bugs?",
+         "Negative tests: a dummy model, an overfit tree, a leaked label and a shifted feature are "
+         "injected, and each is caught by the check meant for it."),
+        ("What is PPS and why 0.9?",
+         "Predictive Power Score: how well one feature alone predicts the label (0 to 1, "
+         "asymmetric, works for non-linear relations). Our best real feature scores 0.43; near 1 "
+         "means the feature practically is the label, i.e. leakage."),
+        ("Is 91% coverage good?",
+         "It means 91% of lines ran during tests, not that they were checked. We combine it with "
+         "hand-computed expected values and behavioural tests."),
+        ("What is a directional test? Give one.",
+         "Change one input in a known direction and check the output moves the right way: 40 more "
+         "runs needed must lower P(win)."),
+    ])
+    return s
+
+
+def chapter13():
+    s = [PageBreak(), P("13. Day 11: CI/CD with GitHub Actions", "h1"),
+         P("<b>Question:</b> how do we make sure every change is checked, the data validated and "
+           "the models retrained and tested <b>automatically</b>, without anyone remembering to do "
+           "it? This is <b>Objective 2</b>: code checks, unit and ML tests, data validation, "
+           "training triggers, image building and deployment."),
+         *open_code([".github/workflows/ci-cd.yml", "pyproject.toml (coverage)",
+                     "requirements/lock.txt"]),
+         P("13.1 CI, CD and CT", "h2"),
+         *table(["Term", "Meaning", "Ours"], [
+             ["Continuous integration", "every push is built and tested automatically",
+              "lint, tests, data validation on every push and pull request"],
+             ["Continuous delivery", "every passing commit is <i>ready</i> to release; a human "
+              "approves", "becomes this with a required reviewer on deployment"],
+             ["Continuous deployment", "every passing commit is released automatically",
+              "the deploy job, added with Docker"],
+             ["Continuous training (ML)", "models are retrained on a schedule or new data, not "
+              "only on code changes", "weekly cron + manual “Run workflow”"],
+         ], [2.2, 3.6, 3.4]),
+         P("13.2 The pipeline", "h2"),
+         ci_diagram(),
+         P("Figure 13. Jobs and their dependencies (needs:). Grey jobs are added with Docker.",
+           "caption"),
+         *table(["Job", "Runs", "Fails when"], [
+             ["quality", C("ruff check .") + " (lint)", "style errors, unused imports, likely bugs"],
+             ["tests", "222 fast tests with coverage", "a test fails or coverage &lt; 70%"],
+             ["data-validation", C("python -m cricket.validation.run") + ", build Parquet, "
+              + C("pytest -m slow"), "a schema or business rule is broken in the raw data"],
+             ["train", C("python -m flows.training_flow") + " (Prefect, temporary local API)",
+              "any task fails, including the DeepChecks gate"],
+             ["ml-tests", C("pytest -m integration") + " with the models from train",
+              "a threshold, behavioural or API integration test fails"],
+             ["notify", "Discord message, always runs", "never (no webhook: skipped)"],
+         ], [1.5, 4.2, 3.5]),
+         P("13.3 Design decisions", "h2"),
+         *table(["Decision", "Why"], [
+             ["needs: chain, cheapest first", "<b>Fail fast:</b> a lint error stops the run in "
+              "seconds, before minutes of training"],
+             ["tests ∥ data-validation", "independent, so they run side by side: shorter "
+              "wall-clock time"],
+             ["models passed as an <b>artifact</b>", "ml-tests (and later the Docker image) use "
+              "exactly the models the gate passed, not a retrained copy"],
+             [C("PIP_CONSTRAINT=requirements/lock.txt"), "CI installs the same versions as the "
+              "laptop (the scikit-learn and OpenTelemetry pins showed how unpinned versions break "
+              "working code)"],
+             ["pip cache", "warm runs skip downloading the same wheels again"],
+             ["triggers: push, pull_request, weekly cron, workflow_dispatch",
+              "<b>model-training triggers</b>: code changes, a schedule and on demand"],
+             [C("concurrency") + ", " + C("permissions: contents: read"),
+              "a newer push cancels the older run; the token gets least privilege"],
+             ["secrets", C("DISCORD_WEBHOOK_URL") + " lives in GitHub Secrets, never in the repo"],
+             ["no " + C("ruff format --check") + " yet", "47 files were never formatted by ruff; "
+              "reformatting would rewrite hand-aligned comments. Lint is enforced; formatting is a "
+              "team decision"],
+         ], [3, 6]),
+         P("13.4 Demonstrations for the report", "h2"),
+         B("<b>Green run on main:</b> screenshot of the job graph and timings (cold and warm cache)."),
+         B("<b>Blocked pull request:</b> branch protection on main requiring tests, data-validation, "
+           "train and ml-tests; then a PR that breaks a feature shows red checks and a disabled "
+           "merge button."),
+         B("<b>Gate in CI:</b> a PR that swaps the win-probability model for a DummyClassifier turns "
+           "the train job red, with a Discord failure alert."),
+         B("<b>Training trigger:</b> Actions → ci-cd → Run workflow (a run labelled "
+           "workflow_dispatch)."),
+         B("<b>Speed:</b> manual release ≈ 10 human steps (lint, test, validate, train, check, "
+           "build, tag, push, deploy, verify) versus one " + C("git push") + "; report the run "
+           "duration. DORA vocabulary: deployment frequency, lead time for changes, change failure "
+           "rate, time to restore service."),
+         P("13.5 Where this puts us on the MLOps maturity scale", "h2"),
+         P("Google's scale: <b>level 0</b> manual scripts and hand-offs; <b>level 1</b> an automated "
+           "training pipeline with continuous training; <b>level 2</b> CI/CD that tests and "
+           "deploys the pipeline itself. We have level 1 (Prefect flow, schedule, gate, registry) "
+           "plus most of level 2 (CI that tests code, data and models). Missing: automated "
+           "deployment (Docker job, last) and production monitoring that triggers retraining."),
+    ]
+    s += questions([
+        ("What is different about CI/CD for machine learning?",
+         "Besides code we test the data (pandera) and the model (DeepChecks, thresholds, "
+         "behavioural tests), and we retrain on a schedule (continuous training)."),
+        ("How do you guarantee that what you test is what you ship?",
+         "The train job uploads models/ as an artifact; ml-tests (and later the Docker build) "
+         "download that same artifact. Image tags will be the commit SHA."),
+        ("Why artifacts instead of committing models to git?",
+         "Models are build outputs: committing them bloats history and invites stale binaries. "
+         "An artifact is tied to the run that produced and tested it."),
+        ("Why does a pull request also train?",
+         "To prove the change still produces models that pass the gate before it can be merged."),
+        ("Continuous delivery or deployment?",
+         "Deployment once the deploy job exists; delivery if a reviewer must approve the "
+         "production environment."),
+        ("What happens if the DeepChecks gate fails in CI?",
+         "The flow raises, the train job goes red, ml-tests never run, Discord gets a failure alert, and no "
+         "models artifact reaches later jobs."),
+    ])
+    return s
+
+
+def chapter14():
+    s = [PageBreak(), P("14. MLOps quick-revision question bank", "h1")]
     s += [qa(q, a) for q, a in [
         ("What does the pipeline do, in one sentence?",
          "Prefect flow: ingest (retries) → validate (fail fast) → persist → train 6 models "
@@ -687,11 +996,34 @@ def chapter12():
          "Unpinned transitive dependencies break working code: Prefect's server returned 500 on "
          "every request until OpenTelemetry was pinned below 1.46."),
         ("How many tests now?",
-         "304: unit, data, ML, flow and API tests (46 with fake models, 8 integration with the "
-         "real ones)."),
+         "318: 176 unit, 4 full-data, 84 ML, 46 API with fake models, 8 API integration. "
+         "Coverage 73% from the fast tier alone, 91% with everything."),
+        ("What does the DeepChecks gate block, and what does it only report?",
+         "Blocks: mixed nulls, constant columns, string variants, leakage (PPS ≥ 0.9), a "
+         "performance floor, train→test degradation ≥ 15%. Reports only: feature, label and "
+         "prediction drift above 0.2."),
+        ("Why does drift not block deployment?",
+         "Retraining on recent data is the cure for drift; blocking would keep the older, more "
+         "drifted model live. Drift goes to a human through the report and Discord."),
+        ("How do you know the gate works?",
+         "Negative tests inject a dummy model, an overfit tree, a leaked label and a shifted "
+         "feature; each is caught by the check meant for it."),
+        ("What drift did the gate find in 2026?",
+         "current_rr 0.22 (scoring up), venue 0.61 (only Karachi and Lahore hosted), final totals "
+         "0.20 (170 → 179), next-over predictions 0.23, batting-role mix 0.20."),
+        ("What does CI run, in order?",
+         "ruff lint → unit + mocked-API tests (coverage ≥ 70%) in parallel with data validation "
+         "→ Prefect training flow with the DeepChecks gate → ML + API integration tests → "
+         "Discord. Docker build and deploy come last."),
+        ("What triggers training in CI?",
+         "Every push to main, every pull request, a weekly cron (Monday 03:00 UTC) and a manual "
+         "“Run workflow” button: continuous training, not only on code changes."),
+        ("How do CI and your laptop get the same library versions?",
+         "requirements/lock.txt (a pip freeze) is used as a pip constraints file in every job."),
         ("Biggest MLOps limitations so far?",
-         "The DeepChecks gate is a placeholder until Day 9; thread-based timeouts cannot kill a "
-         "hung training; no shadow/canary deployment; MLflow on a local SQLite file."),
+         "No Docker image or cloud deployment yet (scheduled last); thread-based timeouts cannot "
+         "kill a hung training; no shadow/canary deployment; MLflow on a local SQLite file; the "
+         "gate compares seasons, not live traffic (predictions are logged for that)."),
     ]]
     return s
 
@@ -768,22 +1100,25 @@ def toc_line(text, page, style):
 
 def front_matter(part2_headings):
     cover = [Spacer(1, 190), P("CricSense AI", "title"),
-             P("Viva study guide: Days 1–8", "subtitle"),
+             P(f"Viva study guide: {DAYS}", "subtitle"),
              P("Data pipeline · validation · win probability · final score · time series · player "
                "roles · matchup rules · fantasy XI recommender · experiment tracking · model "
-               "registry · Prefect orchestration · FastAPI serving", "subtitle"),
+               "registry · Prefect orchestration · FastAPI serving · ML testing and DeepChecks · "
+               "CI/CD with GitHub Actions", "subtitle"),
              Spacer(1, 70)]
     how = Table([[Paragraph("How to use this guide", S["cellh"])],
                  [Paragraph("<b>Part I (chapters 0–8, Days 1–6)</b> builds the models: each chapter "
                             "explains the <b>concept</b>, shows <b>what we built and what we found</b> "
                             "(our real numbers), points to the <b>files to open</b>, and ends with "
-                            "<b>likely viva questions</b>. <b>Part II (chapters 9–12, Days 7–8)</b> "
-                            "turns them into a system: experiment tracking and versioning, an "
-                            "automated pipeline, and an API. Chapter 12 is the MLOps question bank.",
+                            "<b>likely viva questions</b>. <b>Part II (chapters 9–14, Days 7–9 and 11)"
+                            "</b> turns them into a system: experiment tracking and versioning, an "
+                            "automated pipeline, an API, a quality gate and CI/CD. Chapter 14 is "
+                            "the MLOps question bank. Docker (Day 10) was moved to the end of the "
+                            "project and will be added as its own chapter.",
                             S["cell"])],
                  [Paragraph("Numbers come from " + C("reports/*.csv") + ", "
                             + C("docs/report-notes.md") + ", notebooks 01–06 and the pipeline/API "
-                            "runs of 9 December 2026. If the data or the models change, re-check "
+                            "runs of 9–10 December 2026. If the data or the models change, re-check "
                             "them there. Part I pages keep their original “Days 1–6” footer.",
                             S["cell"])]], colWidths=[WIDTH])
     how.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), HEAD),
@@ -798,7 +1133,8 @@ def front_matter(part2_headings):
     for chap, page, secs in PART1_TOC:
         story += [Spacer(1, 4), toc_line(chap, page, S["toc1"])]
         story += [toc_line(t, p, S["toc2"]) for t, p in secs]
-    story += [Spacer(1, 10), P("PART II · MLOPS (DAYS 7–8)", "tocpart"), Spacer(1, 3)]
+    story += [Spacer(1, 10), P(f"PART II · MLOPS ({PART2_DAYS.upper()})", "tocpart"),
+              Spacer(1, 3)]
     for level, text, page in part2_headings:
         if level == "h1":
             story += [Spacer(1, 4), toc_line(text, page, S["toc1"])]
@@ -808,12 +1144,13 @@ def front_matter(part2_headings):
 
 
 def main() -> None:
-    part2 = chapter9() + chapter10() + chapter11() + chapter12()
-    footer = "CricSense AI · Viva study guide · Days 7–8"
+    part2 = (chapter9() + chapter10() + chapter11() + chapter12() + chapter13()
+             + chapter14())
+    footer = f"CricSense AI · Viva study guide · {PART2_DAYS}"
     part2_pdf, headings = build(part2, footer, FIRST_PART2_PAGE)
 
     def page_footer(n):
-        return "CricSense AI · Viva study guide · Days 1–8"
+        return f"CricSense AI · Viva study guide · {DAYS}"
 
     front_pdf, _ = build(front_matter(headings), page_footer(0), 1)
     front = PdfReader(io.BytesIO(front_pdf))
@@ -830,7 +1167,7 @@ def main() -> None:
         writer.add_page(p)
     for p in PdfReader(io.BytesIO(part2_pdf)).pages:
         writer.add_page(p)
-    writer.add_metadata({"/Title": "CricSense AI viva study guide: Days 1-8",
+    writer.add_metadata({"/Title": "CricSense AI viva study guide: Days 1-9 and 11",
                          "/Author": "CricSense AI team"})
     with OUT.open("wb") as f:
         writer.write(f)

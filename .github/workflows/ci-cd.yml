@@ -1,0 +1,175 @@
+name: ci-cd
+
+# quality -> (tests || data-validation) -> train (Prefect + DeepChecks gate) -> ml-tests
+# Each stage runs only if the previous one passed: cheap checks fail fast, so most
+# bugs stop the pipeline within a few minutes, before any training happens.
+# The `docker` and `deploy` jobs (build, smoke-test, push to GHCR, Render) are added
+# with the Dockerfiles at the end of the project; see the placeholder at the bottom.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"          # continuous training: every Monday 03:00 UTC
+  workflow_dispatch:              # manual "retrain now" button in the Actions tab
+
+concurrency:                       # a newer push cancels an older run on the same branch
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read                   # least privilege for GITHUB_TOKEN
+
+env:
+  PYTHON_VERSION: "3.11"
+  PYTHONPATH: ${{ github.workspace }}/src:${{ github.workspace }}
+  MLFLOW_DISABLE: "1"              # CI runs log to the CSV only (no MLflow database)
+  # Same versions as the development machine. lock.txt is a full `pip freeze`, used
+  # as *constraints*: it pins every package that gets installed, and the Windows-only
+  # entries (pywin32, pywinpty) are ignored on Linux because nothing asks for them.
+  PIP_CONSTRAINT: requirements/lock.txt
+
+jobs:
+  quality:
+    name: quality (ruff lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff
+      - run: ruff check . --output-format=github
+
+  tests:
+    name: tests (unit + mocked API, coverage >= 70%)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/dev.txt
+      - name: Unit + mocked API tests (fail_under=70 is set in pyproject.toml)
+        run: >
+          pytest -m "not integration and not slow"
+          --cov --cov-report=xml --cov-report=term
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage.xml
+
+  data-validation:
+    name: data-validation (pandera, 357 matches)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/dev.txt
+      - name: Schema + business-rule validation
+        run: python -m cricket.validation.run
+      - name: Build the Parquet tables
+        run: python -m cricket.ingest.parser
+      - name: Full-dataset data tests
+        run: pytest -m slow
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-quality
+          path: reports/data_quality.csv
+
+  train:
+    name: train (Prefect flow + DeepChecks gate)
+    needs: [tests, data-validation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/train.txt
+      # ingest -> validate -> train 6 models -> DeepChecks gate -> register.
+      # A gate failure raises, so this step (and the whole pipeline) goes red and
+      # nothing reaches the models/ artifact that later jobs use.
+      - name: Run the Prefect training flow (temporary local Prefect API)
+        run: python -m flows.training_flow
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PREFECT_SERVER_EPHEMERAL_STARTUP_TIMEOUT_SECONDS: "120"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: models
+          path: models/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: training-reports
+          path: |
+            reports/experiments.csv
+            reports/deepchecks_gate.csv
+            reports/deepchecks/
+
+  ml-tests:
+    name: ml-tests (thresholds, behaviour, gate, API integration)
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/dev.txt
+      # The exact models the train job produced and the gate passed.
+      - uses: actions/download-artifact@v4
+        with:
+          name: models
+          path: models/
+      - name: Rebuild the Parquet tables (seconds)
+        run: python -m cricket.ingest.parser
+      - name: ML + integration tests
+        run: pytest -m integration
+
+  # docker:   build docker/Dockerfile.api with the `models` artifact, run
+  #           scripts/smoke_test.py against the container, enforce the < 1 GB size
+  #           budget, push :sha and :latest to GHCR (not on pull requests).
+  # deploy:   trigger the Render deploy hook with the :sha image, then run the smoke
+  #           test against the live URL. Both are added with the Docker module.
+
+  notify:
+    name: notify (Discord)
+    needs: [quality, tests, data-validation, train, ml-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Discord summary
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RESULT: ${{ contains(needs.*.result, 'failure') && '❌ FAILED' || (contains(needs.*.result, 'cancelled') && '⚪ cancelled' || '✅ passed') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$WEBHOOK" ] && { echo "No DISCORD_WEBHOOK_URL secret: skipping"; exit 0; }
+          MSG="CI/CD ${RESULT} on ${GITHUB_REF_NAME} (${GITHUB_SHA::7}, ${GITHUB_EVENT_NAME}) ${RUN_URL}"
+          curl -fsS -H "Content-Type: application/json" -X POST "$WEBHOOK" \
+            -d "$(python3 -c 'import json,sys;print(json.dumps({"content":sys.argv[1]}))' "$MSG")"

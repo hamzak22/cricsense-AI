@@ -17,6 +17,17 @@ markers = [
   "integration: needs trained models in models/",
   "slow: runs on the full dataset",
 ]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["src", "api"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 70          # CI's fast job runs `pytest --cov` and fails below this
+show_missing = true
+skip_empty = true
+exclude_also = ['if __name__ == "__main__":']
 
 [tool.ruff]
 line-length = 100

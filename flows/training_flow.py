@@ -7,7 +7,8 @@
          train_score     ├ concurrent (.submit)
          train_timeseries┘
          train_clustering -> train_association, train_recommender   (need the roles)
-      -> deepchecks_gate                  blocking quality gate on supervised models
+      -> deepchecks_gate                  blocking quality gate (integrity, leakage,
+                                          performance, overfit); drift only warns ⚠️
       -> register                         new immutable version + champion/challenger
       -> Discord summary                  plus ✅/❌ hooks on the flow
 
@@ -37,7 +38,7 @@ from prefect.cache_policies import NO_CACHE
 from prefect.runtime import task_run
 
 from cricket.config import MODELS_DIR, PROCESSED_DIR, RAW_DIR
-from cricket.evaluation.deepchecks_suite import run_gate
+from cricket.evaluation.deepchecks_suite import SUMMARY_CSV, format_drift_warning, run_gate
 from cricket.evaluation.metrics import classification_metrics, regression_metrics
 from cricket.ingest.parser import build_tables, data_fingerprint, save_tables
 from cricket.models.registry import load_production, promote_if_better, save_bundle
@@ -143,8 +144,19 @@ def train_recommender_task(d, m, s, roles):
 
 @task(**TASK_DEFAULTS)
 def deepchecks_gate(results: list[dict]) -> dict:
-    """Blocking quality gate on the supervised models: an exception fails the flow."""
-    return run_gate([r for r in results if "train_df" in r])
+    """Blocking quality gate on the supervised models.
+
+    Integrity, leakage, performance or overfitting failures raise GateFailure: the
+    flow fails (Discord ❌) before `register`, so nothing is versioned or promoted.
+    Drift only warns (Discord ⚠️): retraining on recent data is what fixes drift.
+    """
+    out = run_gate([r for r in results if "train_df" in r], summary_csv=SUMMARY_CSV)
+    print(f"DeepChecks gate passed for {out['passed']} in {out['seconds']}s")
+    if out["drift_warnings"]:
+        msg = format_drift_warning(out["drift_warnings"])
+        print(msg)
+        send_discord(msg)
+    return out
 
 
 # ---------------------------------------------------------------- registration

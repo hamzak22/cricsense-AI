@@ -1,0 +1,61 @@
+task,suite,check,condition,status,details
+win_prob,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 8 relevant columns
+win_prob,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 8 relevant columns
+win_prob,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 8 relevant columns
+win_prob,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 8 relevant columns
+win_prob,gate,String Mismatch - Train Dataset,No string variants,PASS,Passed for 1 relevant column
+win_prob,gate,String Mismatch - Test Dataset,No string variants,PASS,Passed for 1 relevant column
+win_prob,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 7 relevant columns
+win_prob,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 7 relevant columns
+win_prob,gate,Single Dataset Performance - Train Dataset,Selected metrics scores are greater than 0.88,PASS,Passed for all of the metrics.
+win_prob,gate,Single Dataset Performance - Test Dataset,Selected metrics scores are greater than 0.88,PASS,Passed for all of the metrics.
+win_prob,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of -1.75% for metric roc_auc
+win_prob,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,FAIL,"Failed for 1 out of 7 columns.
+Found 1 numeric columns with Kolmogorov-Smirnov above threshold: {'current_rr': '0.22'}"
+win_prob,drift,Label Drift,Label drift score < 0.2,PASS,Label's drift score Cramer's V is 0.11
+win_prob,drift,Prediction Drift,Prediction drift score < 0.2,PASS,Found model prediction Kolmogorov-Smirnov drift score of 0.03
+final_score,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+final_score,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+final_score,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+final_score,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+final_score,gate,String Mismatch - Train Dataset,No string variants,PASS,Passed for 1 relevant column
+final_score,gate,String Mismatch - Test Dataset,No string variants,PASS,Passed for 1 relevant column
+final_score,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
+final_score,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
+final_score,gate,Single Dataset Performance - Train Dataset,Selected metrics scores are greater than -15.5,PASS,Passed for all of the metrics.
+final_score,gate,Single Dataset Performance - Test Dataset,Selected metrics scores are greater than -15.5,PASS,Passed for all of the metrics.
+final_score,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of 9.52% for metric neg_mae
+final_score,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,FAIL,"Failed for 1 out of 8 columns.
+Found 1 categorical columns with Cramer's V above threshold: {'venue': '0.61'}"
+final_score,drift,Label Drift,Label drift score < 0.2,FAIL,Label's drift score Kolmogorov-Smirnov is 0.2
+final_score,drift,Prediction Drift,Prediction drift score < 0.2,PASS,Found model prediction Kolmogorov-Smirnov drift score of 0.15
+timeseries,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 10 relevant columns
+timeseries,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 10 relevant columns
+timeseries,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+timeseries,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+timeseries,gate,String Mismatch - Train Dataset,No string variants,PASS,Passed for 1 relevant column
+timeseries,gate,String Mismatch - Test Dataset,No string variants,PASS,Passed for 1 relevant column
+timeseries,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 9 relevant columns
+timeseries,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 9 relevant columns
+timeseries,gate,Single Dataset Performance - Train Dataset,Selected metrics scores are greater than -4,PASS,Passed for all of the metrics.
+timeseries,gate,Single Dataset Performance - Test Dataset,Selected metrics scores are greater than -4,PASS,Passed for all of the metrics.
+timeseries,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of 1.51% for metric neg_mae
+timeseries,drift,Prediction Drift,Prediction drift score < 0.2,FAIL,Found model prediction Kolmogorov-Smirnov drift score of 0.23
+timeseries,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,PASS,"Passed for 8 columns out of 8 columns.
+Found column ""ma3"" has the highest numerical drift score: 0.09"
+timeseries,drift,Label Drift,Label drift score < 0.2,PASS,Label's drift score Kolmogorov-Smirnov is 0.05
+recommender,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+recommender,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+recommender,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+recommender,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+recommender,gate,String Mismatch - Train Dataset,No string variants,PASS,Passed for 1 relevant column
+recommender,gate,String Mismatch - Test Dataset,No string variants,PASS,Passed for 1 relevant column
+recommender,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
+recommender,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
+recommender,gate,Single Dataset Performance - Train Dataset,Selected metrics scores are greater than -27,PASS,Passed for all of the metrics.
+recommender,gate,Single Dataset Performance - Test Dataset,Selected metrics scores are greater than -27,PASS,Passed for all of the metrics.
+recommender,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of -0.96% for metric neg_mae
+recommender,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,FAIL,"Failed for 1 out of 8 columns.
+Found 1 categorical columns with Cramer's V above threshold: {'bat_role': '0.2'}"
+recommender,drift,Label Drift,Label drift score < 0.2,PASS,Label's drift score Kolmogorov-Smirnov is 0.04
+recommender,drift,Prediction Drift,Prediction drift score < 0.2,PASS,Found model prediction Kolmogorov-Smirnov drift score of 0.08
