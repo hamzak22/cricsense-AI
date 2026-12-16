@@ -29,10 +29,14 @@ def _roles(store: ModelStore) -> pd.DataFrame:
 def search(q: str = Query(..., min_length=2, max_length=60),
            limit: int = Query(10, ge=1, le=50), store: ModelStore = Depends(get_store)):
     names = _roles(store).name.dropna().unique().tolist()
-    lower = {n.lower(): n for n in names}
     substring = [n for n in names if q.lower() in n.lower()]
-    fuzzy = [lower[n] for n in difflib.get_close_matches(q.lower(), list(lower), n=limit,
-                                                          cutoff=0.5)]
+    # Compare with each word too, so "shahen" finds "Shaheen Shah Afridi".
+    def similarity(name: str) -> float:
+        n = name.lower()
+        return max(difflib.SequenceMatcher(None, q.lower(), part).ratio()
+                   for part in (n, *n.split()))
+    scored = sorted(((similarity(n), n) for n in names), key=lambda s: -s[0])
+    fuzzy = [n for score, n in scored if score >= 0.6]
     return list(dict.fromkeys(substring + fuzzy))[:limit]    # de-duplicate, keep order
 
 

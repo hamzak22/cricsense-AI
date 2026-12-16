@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CricSense</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23B5304A'/><path d='M5.5 2.2q3 5.8 0 11.6M10.5 2.2q-3 5.8 0 11.6' stroke='white' fill='none'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#chase">CricSense</a>
+  <nav aria-label="Sections">
+    <a href="#chase">Live chase</a>
+    <a href="#innings">Innings projection</a>
+    <a href="#fantasy">Fantasy XI</a>
+    <a href="#players">Players</a>
+    <a href="#matchups">Matchups</a>
+  </nav>
+</header>
+
+<main>
+  <noscript>This page needs JavaScript. The API itself is documented at <a href="/docs">/docs</a>.</noscript>
+  <p class="error" id="page-error" role="alert" hidden></p>
+
+  <!-- ============================================================ chase -->
+  <section id="chase" class="view" hidden>
+    <h1>Can they chase it?</h1>
+    <p class="lede">Set the match situation. The scoreboard updates as you move the sliders.</p>
+
+    <div class="board" aria-live="polite">
+      <div class="board-cell"><span class="board-label">Score</span><span class="tiles" id="b-score"></span></div>
+      <div class="board-cell"><span class="board-label">Overs</span><span class="tiles" id="b-overs"></span></div>
+      <div class="board-cell"><span class="board-label">Target</span><span class="tiles" id="b-target"></span></div>
+      <div class="board-cell board-win"><span class="board-label">Chasing side wins</span><span class="tiles big" id="b-win"></span></div>
+      <div class="split" id="b-split"><i></i></div>
+      <p class="board-note" id="b-note"></p>
+    </div>
+    <p class="error" id="chase-error" role="alert" hidden></p>
+
+    <div class="cols">
+      <form class="panel" id="chase-form">
+        <h2>Match situation</h2>
+        <div class="slider" data-key="target"><label for="c-target">Target</label><output></output><input id="c-target" type="range" min="40" max="280" value="181"></div>
+        <div class="slider" data-key="score"><label for="c-score">Runs scored</label><output></output><input id="c-score" type="range" min="0" max="186" value="120"></div>
+        <div class="slider" data-key="wickets"><label for="c-wickets">Wickets lost</label><output></output><input id="c-wickets" type="range" min="0" max="10" value="4"></div>
+        <div class="slider" data-key="balls_bowled"><label for="c-balls">Overs bowled</label><output></output><input id="c-balls" type="range" min="0" max="120" value="90"></div>
+        <label class="field">Ground<select id="c-venue" class="venues"></select></label>
+      </form>
+      <div class="panel">
+        <h2>What the next ball would do</h2>
+        <p class="hint">Change in the chasing side’s chance of winning, in percentage points.</p>
+        <div id="next-ball"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Replay a real match</h2>
+      <p class="hint">Upload a match file from <a href="https://cricsheet.org/downloads/" target="_blank" rel="noopener">Cricsheet</a> (JSON) to see how the chase swung over by over.</p>
+      <div class="row">
+        <label class="button">Upload match file<input type="file" id="match-file" accept=".json,application/json"></label>
+        <button type="button" class="button quiet" id="match-sample">Use the sample match</button>
+      </div>
+      <p class="error" id="match-error" role="alert" hidden></p>
+      <div id="match-result" hidden>
+        <h3 id="match-title"></h3>
+        <p class="hint" id="match-sub"></p>
+        <div class="chart" id="match-chart"></div>
+        <details><summary>Show as table</summary><div id="match-table" class="scroll"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ innings -->
+  <section id="innings" class="view" hidden>
+    <h1>Where is this innings heading?</h1>
+    <p class="lede">Enter the runs from each completed over of the first innings. Leave the rest blank.</p>
+    <form class="panel" id="innings-form">
+      <fieldset>
+        <legend>Runs in each over</legend>
+        <div class="overs" id="overs"></div>
+      </fieldset>
+      <div class="row">
+        <label class="field small">Wickets lost<input type="number" id="i-wickets" min="0" max="10" value="2"></label>
+        <label class="field small">Wickets in the last 3 overs<input type="number" id="i-wkts3" min="0" max="10" value="1"></label>
+        <label class="field">Ground<select id="i-venue" class="venues"></select></label>
+        <button type="button" class="button quiet" id="overs-clear">Clear overs</button>
+      </div>
+    </form>
+    <p class="error" id="innings-error" role="alert" hidden></p>
+    <div class="panel">
+      <h2>Projected total</h2>
+      <div id="projection"></div>
+    </div>
+    <div class="panel">
+      <h2>Over by over forecast</h2>
+      <p class="hint" id="forecast-note"></p>
+      <div class="chart" id="forecast-chart"></div>
+      <details id="forecast-details"><summary>Show as table</summary><div id="forecast-table" class="scroll"></div></details>
+    </div>
+  </section>
+
+  <!-- ============================================================ fantasy -->
+  <section id="fantasy" class="view" hidden>
+    <h1>Pick a fantasy XI</h1>
+    <p class="lede">Choose two teams and tick 11 to 16 players from each. Squads come from each player’s latest match in our data, so check them against the current line-ups.</p>
+    <form id="fantasy-form">
+      <div class="cols even">
+        <div class="panel squad" data-side="1"></div>
+        <div class="panel squad" data-side="2"></div>
+      </div>
+      <div class="row">
+        <label class="field">Ground<select id="f-venue" class="venues"></select></label>
+        <button class="button" type="submit">Pick the XI</button>
+      </div>
+    </form>
+    <p class="error" id="fantasy-error" role="alert" hidden></p>
+    <div class="panel" id="xi" aria-live="polite" hidden></div>
+  </section>
+
+  <!-- ============================================================ players -->
+  <section id="players" class="view" hidden>
+    <h1>What role does a player fill?</h1>
+    <p class="lede">Players are grouped by how they bat and bowl, from ball-by-ball records. Only players with at least 120 balls have a role.</p>
+    <div class="row">
+      <label class="field">Player name<input type="search" id="p-search" placeholder="Try Babar" autocomplete="off"></label>
+    </div>
+    <div class="chips" id="p-hits"></div>
+    <p class="error" id="players-error" role="alert" hidden></p>
+    <div id="p-card"></div>
+    <div class="panel">
+      <h2>Browse by role</h2>
+      <label class="field">Role<select id="p-role"></select></label>
+      <p class="hint" id="p-role-note"></p>
+      <div class="chips" id="p-role-list"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ matchups -->
+  <section id="matchups" class="view" hidden>
+    <h1>Who has the upper hand?</h1>
+    <p class="lede">Look up a batter against a bowler, or see which situations lead to wickets and boundaries.</p>
+    <div class="panel">
+      <h2>Batter against bowler</h2>
+      <p class="hint">Pairs that have met for at least 20 balls in the PSL.</p>
+      <div class="row">
+        <label class="field">Batter<select id="m-batter"></select></label>
+        <label class="field">Bowler<select id="m-bowler"></select></label>
+      </div>
+      <div id="h2h"></div>
+    </div>
+    <div class="panel">
+      <h2>Patterns by situation</h2>
+      <div class="row" id="rule-filters">
+        <label class="field">What happens<select id="r-outcome">
+          <option value="wicket">Wicket</option><option value="six">Six</option><option value="four">Four</option>
+          <option value="dot">Dot ball</option><option value="runs_1_3">1 to 3 runs</option><option value="extra">Extra</option>
+        </select></label>
+        <label class="field">Phase<select id="r-phase">
+          <option value="">Any</option><option value="powerplay">Powerplay</option><option value="middle">Middle overs</option><option value="death">Death overs</option>
+        </select></label>
+        <label class="field">Batter’s role<select id="r-bat"></select></label>
+        <label class="field">Bowler’s role<select id="r-bowl"></select></label>
+      </div>
+      <p class="error" id="matchups-error" role="alert" hidden></p>
+      <div id="rules"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <details>
+    <summary>About the models</summary>
+    <div id="models" class="scroll"></div>
+  </details>
+  <p>Trained on PSL ball-by-ball data from <a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet</a>. <a href="/docs">API documentation</a></p>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>

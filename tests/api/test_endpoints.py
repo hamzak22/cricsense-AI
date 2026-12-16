@@ -44,7 +44,8 @@ def _recommender_bundle():
                          "form5": float(100 - 10 * t - i), "form10": 30.0, "career_mean": 30.0,
                          "matches_played": 10, "bat_role": "Anchor" if i < 6 else "None",
                          "bowl_role": "Strike" if i >= 5 else "None",
-                         "is_batter": i < 6, "is_bowler": i >= 5})
+                         "is_batter": i < 6, "is_bowler": i >= 5,
+                         "last_date": pd.Timestamp(2026, 4, 20 - i)})
     return {"model": FakeRegressor(column="form5"), "features": ["form5"],
             "snapshot": pd.DataFrame(rows), "venue_means": {}, "opp_means": {}, "prior": 20.0}
 
@@ -118,13 +119,41 @@ def test_models_lists_versions(client):
     assert client.get("/models").json()["win_prob"]["version"] == "test"
 
 
+def test_meta_feeds_the_dropdowns(client):
+    m = client.get("/meta").json()
+    assert LAHORE in m["venues"]
+    assert [t["name"] for t in m["teams"]] == ["Karachi Kings", "Lahore Qalandars"]
+    assert m["teams"][1]["squad"][0] == "Lah Player 0"        # most recently seen first
+    assert m["teams"][1]["season"] == 2026
+    assert m["matchup_pairs"] == {"Babar Azam": ["Shaheen Afridi"]}
+
+
+def test_meta_survives_missing_models(client):
+    empty = FakeStore()
+    empty.bundles = {}
+    app.dependency_overrides[get_store] = lambda: empty
+    try:
+        r = client.get("/meta")
+    finally:
+        app.dependency_overrides[get_store] = FakeStore
+    assert r.status_code == 200
+    assert r.json() == {"venues": [], "teams": [], "matchup_pairs": {}}
+
+
+def test_web_page_is_served(client):
+    r = client.get("/app/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    for f in ("app.js", "styles.css", "samples/match.json"):
+        assert client.get(f"/app/{f}").status_code == 200, f
+
+
 def test_openapi_available(client):
     paths = client.get("/openapi.json").json()["paths"]
     for p in ("/predict/win-probability", "/predict/win-probability/quick",
               "/predict/final-score", "/predict/next-overs", "/upload/match",
               "/upload/score-batch", "/players/search", "/players/{name}/role",
               "/players/roles", "/matchups/rules", "/matchups/head-to-head",
-              "/recommend/fantasy-xi", "/health", "/models", "/admin/reload"):
+              "/recommend/fantasy-xi", "/health", "/models", "/meta", "/admin/reload"):
         assert p in paths, p
 
 
@@ -295,6 +324,10 @@ def test_score_batch_missing_column(client):
 # ---------------------------------------------------------------- players / matchups
 def test_player_search(client):
     assert client.get("/players/search", params={"q": "babar"}).json() == ["Babar Azam"]
+
+
+def test_player_search_forgives_a_misspelt_word(client):
+    assert client.get("/players/search", params={"q": "shahen"}).json() == ["Shaheen Afridi"]
 
 
 def test_player_role(client):

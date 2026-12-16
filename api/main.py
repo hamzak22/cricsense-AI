@@ -1,8 +1,10 @@
 """CricSense API: FastAPI app, model loading at startup, request logging, ops endpoints.
 
-Run:   uvicorn api.main:app --reload --port 8000      then open http://127.0.0.1:8000/docs
+Run:   uvicorn api.main:app --reload --port 8000      then open http://127.0.0.1:8000/app/
+                                                      (API docs: /docs)
 """
 
+import mimetypes
 import os
 import secrets
 import time
@@ -11,10 +13,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from api.deps import TASKS, ModelStore, get_store, log
-from api.routers import matchups, players, predict, recommend, upload
+from api.routers import matchups, meta, players, predict, recommend, upload
+from cricket.config import ROOT
+
+FRONTEND_DIR = ROOT / "frontend"
 
 
 @asynccontextmanager
@@ -66,13 +72,21 @@ async def pydantic_error(_: Request, exc: ValidationError):
                                                                        include_context=False)})
 
 
-for r in (predict.router, upload.router, players.router, matchups.router, recommend.router):
+for r in (predict.router, upload.router, players.router, matchups.router, recommend.router,
+          meta.router):
     app.include_router(r)
+
+# The web page. Optional: an image built without frontend/ still serves the API.
+if FRONTEND_DIR.is_dir():
+    # Some Windows registries map .js to text/plain, which browsers refuse to run.
+    mimetypes.add_type("text/javascript", ".js")
+    app.mount("/app", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 
 @app.get("/", include_in_schema=False)
 def root():
-    return {"name": app.title, "docs": "/docs", "health": "/health", "models": "/models"}
+    return {"name": app.title, "app": "/app/", "docs": "/docs", "health": "/health",
+            "models": "/models"}
 
 
 @app.get("/health", tags=["ops"], summary="Liveness and which models are loaded")
