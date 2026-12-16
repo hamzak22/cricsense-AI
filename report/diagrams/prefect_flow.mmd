@@ -1,0 +1,18 @@
+flowchart TD
+    S([Trigger: manual run, weekly cron Mon 03:00, or CI]) --> I[ingest<br/>retries=3, back-off 2s/10s/30s]
+    I --> V[validate<br/>retries=0: fail fast]
+    V --> P[persist Parquet]
+    P --> W[train_win_prob]
+    P --> F[train_score]
+    P --> T[train_timeseries]
+    P --> C[train_clustering]
+    C --> R[train_recommender]
+    W & F & T & R --> G[deepchecks_gate<br/>blocking checks]
+    G -. drift warning .-> D1[Discord warning]
+    G --> REG[register x5<br/>re-score champion, promote if better]
+    REG --> SUM[Discord summary]
+    REG --> RL[POST /admin/reload to API]
+    V -- DataValidationError --> FAIL([Flow Failed])
+    G -- GateFailure --> FAIL
+    FAIL --> D2[on_failure hook: Discord alert]
+    SUM --> OK([Flow Completed: on_completion hook])

@@ -1,0 +1,16 @@
+flowchart LR
+    SRC[Source code +<br/>requirements + lock.txt] --> B1[Builder stage<br/>python:3.11-slim<br/>pip install --prefix, strip tests]
+    MOD[models/ artifact<br/>from CI train job] --> RT
+    B1 --> RT[Runtime stage<br/>python:3.11-slim + libgomp1<br/>non-root appuser, HEALTHCHECK]
+    RT --> IMG[(cricket-api:commit-sha<br/>609 MB)]
+    IMG --> SMOKE[Smoke test in CI<br/>health, 5 models, 1 prediction]
+    SMOKE --> GHCR[(GitHub Container Registry)]
+    GHCR --> RENDER[Render web service]
+
+    subgraph Compose["docker compose (local full stack)"]
+        PG[(postgres:16)] --> PS[prefect-server :4200]
+        PS --> TRN[trainer<br/>weekly-retrain deployment]
+        TRN -- writes ./models --> APIc[api :8000]
+        TRN -. /admin/reload .-> APIc
+    end
+    IMG -. local .-> APIc

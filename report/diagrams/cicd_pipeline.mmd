@@ -1,0 +1,9 @@
+flowchart LR
+    T([push / PR to main<br/>weekly cron<br/>manual dispatch]) --> Q[quality<br/>ruff lint]
+    Q --> TS[tests<br/>unit + mocked API<br/>coverage >= 70%]
+    Q --> DV[data-validation<br/>pandera, 357 matches]
+    TS & DV --> TR[train<br/>Prefect flow +<br/>DeepChecks gate]
+    TR -- models/ artifact --> ML[ml-tests<br/>thresholds, behaviour,<br/>API integration]
+    ML --> DK[docker<br/>build, smoke test,<br/>non-root, size < 1 GB,<br/>push GHCR]
+    DK --> DP[deploy<br/>Render hook with :sha<br/>+ live smoke test]
+    Q & TS & DV & TR & ML & DK & DP -.-> N[notify<br/>Discord, always]

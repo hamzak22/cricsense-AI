@@ -1,0 +1,18 @@
+flowchart LR
+    RAW[(Cricsheet PSL JSON<br/>357 matches)] --> ING
+
+    subgraph Pipeline["Prefect training pipeline (trainer container)"]
+        ING[Ingest] --> VAL[Validate<br/>pandera] --> TR[Train 5 model tasks] --> GATE[Quality gate<br/>DeepChecks] --> REG[Register<br/>champion / challenger]
+    end
+
+    VAL --> PQ[(Parquet tables)]
+    TR --> EXP[(MLflow + CSV<br/>experiment log)]
+    REG --> MODELS[(Model registry<br/>models/)]
+    Pipeline -. success / failure / drift .-> DISCORD[Discord]
+    PREFECT[Prefect server + PostgreSQL] --- Pipeline
+    MODELS --> API[FastAPI service<br/>Docker]
+    REG -. POST /admin/reload .-> API
+    API --> WEB[Web page /app/]
+    USER((User)) <--> WEB
+    USER <--> API
+    GHA[GitHub Actions CI/CD] --> GHCR[(GHCR image)] --> RENDER[Render<br/>production]

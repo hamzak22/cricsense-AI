@@ -1,0 +1,31 @@
+\contentsline {section}{\numberline {1}Introduction and Problem Statement}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Domain and motivation}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Problem statement}{2}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Users}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Dataset}{2}{subsection.1.4}%
+\contentsline {section}{\numberline {2}Complete Methodology}{3}{section.2}%
+\contentsline {section}{\numberline {3}ML Experiments and Comparison}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Win probability (classification)}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Final score (regression)}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Run rate (time series)}{7}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Player roles (PCA + clustering)}{7}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Fantasy XI (recommendation)}{8}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Experiment tracking}{9}{subsection.3.6}%
+\contentsline {section}{\numberline {4}System Architecture}{9}{section.4}%
+\contentsline {subsection}{\numberline {4.1}API}{10}{subsection.4.1}%
+\contentsline {section}{\numberline {5}Containerization Workflow}{10}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Images}{10}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Compose stack}{11}{subsection.5.2}%
+\contentsline {section}{\numberline {6}CI/CD Pipeline}{11}{section.6}%
+\contentsline {section}{\numberline {7}Prefect Orchestration Flow}{12}{section.7}%
+\contentsline {section}{\numberline {8}Testing and ML Validation}{14}{section.8}%
+\contentsline {section}{\numberline {9}Final Observations}{15}{section.9}%
+\contentsline {subsection}{\numberline {9.1}Best-performing models}{15}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}Data-quality issues}{15}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}Overfitting and underfitting}{15}{subsection.9.3}%
+\contentsline {subsection}{\numberline {9.4}Deployment speed with CI/CD}{15}{subsection.9.4}%
+\contentsline {subsection}{\numberline {9.5}Reliability with Prefect}{15}{subsection.9.5}%
+\contentsline {subsection}{\numberline {9.6}Key lesson}{16}{subsection.9.6}%
+\contentsline {section}{\numberline {10}Limitations}{16}{section.10}%
+\contentsline {section}{\numberline {11}Future Work}{16}{section.11}%
+\contentsline {section}{References}{17}{section*.31}%

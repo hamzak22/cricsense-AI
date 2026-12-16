@@ -1,0 +1,23 @@
+flowchart TD
+    A[Cricsheet PSL JSON<br/>357 matches, 2016-2026] --> B[Parse and clean<br/>legal balls, extras, super overs,<br/>D/L and reduced matches, venue aliases]
+    B --> V{Validate<br/>pandera}
+    V -- fail --> STOP[Stop + Discord alert<br/>nothing promoted]
+    V -- pass --> C[(matches, deliveries, squads<br/>Parquet)]
+    C --> F[Feature engineering]
+    F --> F1[Chase state per ball]
+    F --> F2[Innings checkpoints per over]
+    F --> F3[Over series with lags]
+    F --> F4[Player batting / bowling profiles]
+    F --> F5[Fantasy points + point-in-time form]
+    F1 --> M1[Classification<br/>Logistic regression]
+    F2 --> M2[Regression<br/>Heuristic to LightGBM linear leaves]
+    F3 --> M3[Time series<br/>Naive, ARIMA, LightGBM]
+    F4 --> M4[PCA + K-Means roles]
+    M4 --> M5[Recommender<br/>Ridge + XI rules]
+    F5 --> M5
+    M1 & M2 & M3 & M4 & M5 --> E[Evaluate on time split<br/>train to 2024, valid 2025, test 2026<br/>+ behavioural tests]
+    E --> G{DeepChecks gate}
+    G -- fail --> STOP
+    G -- pass --> R[Version + champion / challenger]
+    R --> S[FastAPI in Docker]
+    S --> U((Users))

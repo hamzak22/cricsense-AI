@@ -1,0 +1,803 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------ packages
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+
+\definecolor{codebg}{HTML}{F5F5F5}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},
+        frame=single,rulecolor=\color{gray!40},breaklines=true,columns=fullflexible}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CricSense AI}
+\fancyhead[R]{\small CS351 Artificial Intelligence}
+\fancyfoot[C]{\thepage}
+
+% A diagram slot: shows diagrams/<name>.png when that file exists,
+% otherwise an empty framed box naming the file to add.
+\newcommand{\diagram}[3]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{diagrams/#1.png}{%
+      \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{diagrams/#1.png}%
+    }{%
+      \fbox{\parbox[c][7cm][c]{0.92\linewidth}{\centering\color{gray}
+        Diagram placeholder\\[4pt]\texttt{diagrams/\detokenize{#1}.png}}}%
+    }
+    \caption{#2}\label{#3}
+  \end{figure}}
+
+% A screenshot or figure that already exists in images/
+\newcommand{\shot}[4][0.9]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\linewidth]{#2}
+    \caption{#3}\label{#4}
+  \end{figure}}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+% ================================================================== title page
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{1cm}
+  \IfFileExists{images/giki_logo.png}{%
+    \includegraphics[width=0.32\linewidth]{giki_logo.png}%
+  }{%
+    \fbox{\parbox[c][4.5cm][c]{4.5cm}{\centering\color{gray}GIKI logo\\\texttt{images/giki\_logo.png}}}%
+  }\\[1cm]
+
+  {\Large\bfseries Ghulam Ishaq Khan Institute of\\ Engineering Sciences and Technology}\\[0.4cm]
+  {\large Faculty of Computer Science and Engineering}\\[1.6cm]
+
+  {\large CS351 Artificial Intelligence --- Semester Project Report}\\[0.8cm]
+  \rule{\linewidth}{0.8pt}\\[0.4cm]
+  {\huge\bfseries CricSense AI}\\[0.3cm]
+  {\Large Cricket Match Intelligence for the Pakistan Super League:\\
+   an End-to-End MLOps System}\\[0.2cm]
+  \rule{\linewidth}{0.8pt}\\[1.6cm]
+
+  {\large\bfseries Group Members}\\[0.4cm]
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Name} & \textbf{Registration No.} \\
+    \midrule
+    Hamza Khan        & 2024208 \\
+    Deepak Kumar  &  2024149 \\
+    Faseeh Ansary & 2024172 \\
+    Hamza Ali & 2024204
+    \bottomrule
+  \end{tabular}\\[1.6cm]
+
+  {\large Submitted to: Dr. Ali Imran}\\[0.3cm]
+  {\large December 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ================================================================== 1
+\section{Introduction and Problem Statement}
+
+\subsection{Domain and motivation}
+This project falls in the \textbf{Entertainment \& Media} domain, specifically sports analytics for the
+Pakistan Super League (PSL), Pakistan's professional Twenty20 (T20) cricket league. Cricket coverage now
+leans heavily on numbers: broadcasters show live win probabilities and projected totals, team analysts
+look for player types when building squads, and millions of fans play fantasy cricket. These numbers
+usually come from closed commercial systems, and their methods are not published.
+
+\subsection{Problem statement}
+The goal is to build an open, reproducible system that learns from PSL ball-by-ball history and answers
+five questions in real time:
+\begin{enumerate}
+  \item \textbf{Win probability} (classification): during a chase, what is the chance that the batting
+        team wins?
+  \item \textbf{Final score} (regression): during the first innings, what total will the batting team
+        reach, and within what range?
+  \item \textbf{Next-over runs} (time series): how many runs will each remaining over produce?
+  \item \textbf{Player roles} (unsupervised learning): what kind of batter or bowler is each player,
+        learned from data rather than from labels?
+  \item \textbf{Fantasy XI} (recommendation): which eleven players, and which captain and vice-captain,
+        should a fantasy player pick for an upcoming match?
+\end{enumerate}
+
+A model in a notebook is not enough. The brief asks for a production-style system, so the models are
+trained, validated, tested, versioned, served and redeployed automatically. Every part of that process
+uses open-source tools.
+
+\subsection{Users}
+\begin{itemize}
+  \item \textbf{Broadcasters and media:} live win probability and projected totals for on-screen graphics.
+  \item \textbf{Team analysts:} data-driven player roles for scouting and squad balance.
+  \item \textbf{Fantasy players:} a recommended XI with captain and vice-captain that respects the
+        team-composition rules.
+\end{itemize}
+
+\subsection{Dataset}
+Data comes from Cricsheet (\url{https://cricsheet.org}), released under the Open Data Commons Attribution
+License (ODC-By 1.0). It covers \textbf{357 PSL matches} from 2016 to 2026, with \textbf{83,749 deliveries}
+in JSON format, one file per match. The parser turns these files into three tables (matches, deliveries
+and squads), stored as Parquet.
+
+Table~\ref{tab:dq} lists the data-quality problems found and how each was handled. The models use a
+\textbf{time-based split}: they are trained on 2016--2024, selected on 2025 and tested on 2026. Random
+splits were avoided because balls from the same match are strongly correlated, so a random split would
+leak information from the test set into training.
+
+\begin{table}[H]
+\centering\small
+\caption{Data-quality checks and the action taken (\code{reports/data_quality.csv}).}
+\label{tab:dq}
+\begin{tabularx}{\linewidth}{lrX}
+\toprule
+Check & Value & Action \\
+\midrule
+Matches / deliveries & 357 / 83,749 & Super-over deliveries removed \\
+No result & 3 & Excluded from targets; kept for player statistics \\
+Ties decided by super over & 4 & Super-over innings dropped; excluded from win-probability labels \\
+Duckworth--Lewis matches & 4 & Excluded from win-probability and score models \\
+Reduced-overs matches (incl.\ D/L) & 11 & Excluded from win-probability and score models \\
+Clean matches & 339 & Used for supervised targets \\
+Innings over 120 legal balls & 2 & Kept; \code{balls_left} clipped at 0 \\
+Deliveries missing player ID & 0 & Must be 0 (enforced by schema) \\
+Distinct venues after aliasing & 7 & Karachi stadium rename merged \\
+Distinct teams & 8 & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{01_first_innings_by_season.png}
+    \caption{First-innings totals by season.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{02_runs_per_over_by_phase.png}
+    \caption{Runs per over by phase.}
+  \end{subfigure}
+  \caption{Exploratory analysis. Average first-innings scores rose from about 147 (2016) to 191 (2023);
+           this upward drift affects every model.}
+  \label{fig:eda}
+\end{figure}
+
+% ================================================================== 2
+\section{Complete Methodology}
+
+Figure~\ref{fig:method} shows the full method, from raw JSON to a prediction served to the user. The
+same pipeline feeds all five tasks: one parser, one validation layer and one feature layer, with a
+separate feature table for each task.
+
+\diagram{methodology_flow}{Complete methodology flow: data preparation, validation, feature engineering,
+five learning tasks, evaluation, quality gate, registration and serving.}{fig:method}
+
+\begin{enumerate}
+  \item \textbf{Ingest and clean.} The parser counts legal balls (wides and no-balls do not count),
+        separates extras, removes super overs, flags reduced and D/L matches, and merges venue aliases.
+  \item \textbf{Validate.} pandera schemas check types, value ranges and business rules (for example,
+        runs off the bat are 0--6, and at most 10 wickets fall in an innings). Cross-table checks confirm
+        that every delivery belongs to a known match. Invalid data stops the pipeline before anything is
+        written.
+  \item \textbf{Feature engineering.} Each task gets its own feature table: the chase state at every
+        ball, innings checkpoints at every over, an over-level series with lag features, per-player
+        batting and bowling profiles, and point-in-time fantasy form (shifted by one match so that no
+        future information leaks in).
+  \item \textbf{Model ladder.} Each task starts from a simple baseline and adds complexity only if it
+        improves validation results.
+  \item \textbf{Evaluation.} Models are compared on validation metrics and on \emph{behavioural tests}
+        (for example, losing a wicket must never raise the projected score). The chosen model is refit on
+        2016--2025 and reported once on 2026.
+  \item \textbf{Gate, register, serve.} DeepChecks blocks bad models. Models that pass are versioned and
+        promoted only if they beat the current champion. A FastAPI service in Docker serves them.
+\end{enumerate}
+
+% ================================================================== 3
+\section{ML Experiments and Comparison}
+
+Every candidate run is logged to MLflow and to a CSV experiment log (\code{reports/experiments.csv},
+176 runs across seven task variants). Table~\ref{tab:summary} summarises the selected models;
+the subsections below give each task's full comparison.
+
+\begin{table}[H]
+\centering\small
+\caption{Selected model per task (test season 2026).}
+\label{tab:summary}
+\begin{tabularx}{\linewidth}{llXl}
+\toprule
+Task & Type & Selected model & Test result \\
+\midrule
+Win probability & Classification & Logistic regression, 8 chase features & ROC-AUC 0.917, log loss 0.374 \\
+Final score & Regression & LightGBM with linear leaves & MAE 13.99 runs (baseline 16.85) \\
+Next-over runs & Time series & LightGBM with lag features & MAE 3.56 runs \\
+Player roles & PCA + clustering & K-Means, 4 batting + 4 bowling roles & Stability ARI 0.998 / 0.972 \\
+Fantasy XI & Recommendation & Ridge regression + team rules & 0.706 of possible points captured \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Win probability (classification)}
+\textbf{Framing.} One row per legal ball of a second innings. The label is whether the chasing team won.
+Decided states (target reached, all out, overs used up) are answered by a rule layer, not the model,
+because the model never sees them in training.
+
+\begin{table}[H]
+\centering\small
+\caption{Win-probability candidates (train 2016--2024, validation 2025).}
+\label{tab:wp}
+\begin{tabular}{lcccccc}
+\toprule
+Model & \multicolumn{2}{c}{ROC-AUC} & \multicolumn{2}{c}{Log loss} & \multicolumn{2}{c}{Brier} \\
+      & train & valid & train & valid & train & valid \\
+\midrule
+WP1 Logistic regression, 3 core features & 0.875 & 0.936 & 0.441 & 0.352 & 0.143 & 0.109 \\
+\textbf{WP2 Logistic regression, 8 chase features} & 0.888 & \textbf{0.944} & 0.414 & \textbf{0.320} & 0.136 & \textbf{0.101} \\
+WP3 Logistic regression + venue & 0.901 & 0.915 & 0.389 & 0.378 & 0.128 & 0.126 \\
+LightGBM, default & 0.999 & 0.828 & 0.075 & 0.883 & 0.016 & 0.235 \\
+LightGBM, regularised & 0.901 & 0.939 & 0.392 & 0.346 & 0.128 & 0.107 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result.} WP2 was selected on validation log loss, the right metric for a product that displays a
+probability. On 2026 it reaches ROC-AUC 0.917, log loss 0.374, Brier score 0.124 and accuracy 81.4\%.
+Logistic regression is calibrated by construction (it minimises log loss), monotone, and explainable
+from one weight per feature.
+
+\textbf{Case study: the late-wickets fix.} After all automated tests passed, a manual check found that
+with 25 needed off 22 balls, each late wicket cost only 4--5 points of win probability. A logistic
+regression adds a fixed amount to the log-odds per wicket, so the last wicket counted no more than the
+first. Adding the feature \code{runs_per_wicket} (runs needed divided by wickets in hand) let the linear
+model capture the interaction. At 9 down, the predicted probability dropped from 0.762 to 0.355. Test
+metrics changed very little (log loss 0.3787 to 0.3736). Good aggregate metrics had hidden a serious
+flaw in exactly the situations a broadcaster would show, and a new behavioural test now guards against
+it.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{07_win_prob_worm.png}
+    \caption{Win-probability curve for one match.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{09_win_prob_wickets_fix.png}
+    \caption{Effect of late wickets before and after the fix.}
+  \end{subfigure}
+  \caption{Win-probability model behaviour.}
+  \label{fig:wp}
+\end{figure}
+
+\subsection{Final score (regression)}
+\textbf{Framing.} One row per over-checkpoint of a first innings. The target is the final total. The
+baseline (FS0) is the television heuristic: current score plus current run rate times overs left.
+
+\begin{table}[H]
+\centering\small
+\caption{Final-score candidates (train 2016--2024, validation 2025). Wicket gate: 1 = passes the
+behavioural check that every wicket from 5 to 9 down lowers the projection.}
+\label{tab:fs}
+\begin{tabular}{lcccccc}
+\toprule
+Model & \multicolumn{2}{c}{MAE} & \multicolumn{2}{c}{$R^2$} & Wicket gate \\
+      & train & valid & train & valid & \\
+\midrule
+FS0 Heuristic (run rate $\times$ overs) & 19.98 & 16.69 & 0.223 & 0.727 & -- \\
+FS1 Linear regression & 13.80 & 17.41 & 0.647 & 0.722 & pass \\
+FS2 Ridge + year & 13.78 & 17.30 & 0.647 & 0.725 & pass \\
+FS3 LightGBM, default & 9.80 & 16.45 & 0.820 & 0.738 & fail \\
+FS4 LightGBM, regularised + year & 12.70 & 18.56 & 0.702 & 0.696 & fail \\
+FS5 LightGBM, remaining-rate target & 12.75 & 16.63 & 0.689 & 0.731 & fail \\
+FS6 FS5 + monotone constraints & 12.95 & 16.37 & 0.679 & 0.739 & fail \\
+\textbf{FS7 LightGBM, linear leaves} & 12.50 & 16.49 & 0.703 & 0.737 & \textbf{pass} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result.} FS7 was chosen: the best validation MAE among the models that pass the wicket gate. On
+2026 it reaches MAE 13.99 runs against 16.85 for the heuristic. FS6 had a slightly better test MAE
+(13.58), but its projections went flat after 7 wickets (96/7, 96/8 and 96/9 all projected 143), because
+trees with constant leaves cannot extrapolate into rare states. Linear leaves fixed this (143, 134 and
+115). We accepted 0.4 runs of extra MAE in exchange for correct behaviour during a collapse. An 80\%
+prediction range comes from split conformal prediction; on 2026 it covers 84.2\% of innings.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{10_final_score_mae_by_over.png}
+    \caption{MAE by over: model against heuristic.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{15_final_score_wickets_fix.png}
+    \caption{Late-wicket plateau (FS6) and fix (FS7).}
+  \end{subfigure}
+  \caption{Final-score model evaluation.}
+  \label{fig:fs}
+\end{figure}
+
+\subsection{Run rate (time series)}
+\textbf{Part A, next-over runs.} The series is the runs scored in each over, with lag features.
+
+\begin{table}[H]
+\centering\small
+\caption{Next-over runs (validation 2025).}
+\label{tab:ts}
+\begin{tabular}{lcccc}
+\toprule
+Model & train MAE & valid MAE & valid RMSE & valid $R^2$ \\
+\midrule
+TS0 Naive (last over) & 4.72 & 5.09 & 6.36 & $-0.663$ \\
+TS1 Moving average & 3.96 & 4.24 & 5.30 & $-0.156$ \\
+TS2 Mean per over number & 3.64 & 3.86 & 4.84 & 0.038 \\
+\textbf{TS3 LightGBM with lags} & 3.49 & \textbf{3.75} & \textbf{4.68} & \textbf{0.101} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+TS3 reaches a test MAE of 3.56 runs. A single over is mostly noise; the predictable part is the
+\emph{shape} of an innings (faster in the powerplay and at the death).
+
+\textbf{Part B, season scoring trend.} The season-average first-innings run rate rose from 7.4 (2016) to
+9.56 (2023). ADF ($p=0.006$) and KPSS ($p\le0.01$) tests suggested a slowly shifting level. The ACF and
+PACF of the differenced series pointed to ARIMA(0,1,1). In walk-forward evaluation on 2026 (MAE), ARIMA
+scored 1.439, the expanding mean 1.459 and the naive forecast 2.042. History predicts the overall level
+but not individual matches, which supports using in-match state features in the score model.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{16_next_over_shape.png}
+    \caption{Average shape of an innings.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{17_run_rate_trend.png}
+    \caption{Season run-rate trend.}
+  \end{subfigure}
+  \caption{Time-series analysis.}
+  \label{fig:ts}
+\end{figure}
+
+\subsection{Player roles (PCA + clustering)}
+Players with at least 120 balls (149 batters, 146 bowlers) are described by strike rate, average,
+boundary and dot-ball percentages, phase shares and entry point. The features are standardised and
+projected with PCA (4 components keep about 95\% of the variance). The choice of $k$ was limited to the
+interpretable range 4--6, and $k=4$ scored best within it.
+
+\begin{table}[H]
+\centering\small
+\caption{Clustering methods at $k=4$. ARI compares each partition with CL2.}
+\label{tab:cl}
+\begin{tabular}{lcccc}
+\toprule
+Method & \multicolumn{2}{c}{Batting} & \multicolumn{2}{c}{Bowling} \\
+       & silhouette & ARI & silhouette & ARI \\
+\midrule
+CL1 K-Means, no PCA & 0.254 & 0.98 & 0.240 & 0.93 \\
+\textbf{CL2 PCA + K-Means} & 0.255 & 1.00 & 0.236 & 1.00 \\
+CL3 Ward hierarchical & 0.262 & 0.39 & 0.257 & 0.71 \\
+CL4 Gaussian mixture & 0.133 & 0.31 & 0.201 & 0.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ward scores slightly higher but produces a 9-player bowling cluster and cannot assign new players, so
+CL2 was kept. Roles are named by assigning archetypes to cluster centroids (in z-scores) with the
+Hungarian algorithm.
+\begin{itemize}
+  \item \textbf{Batting:} Opener (42; e.g.\ Babar Azam, Fakhar Zaman), Anchor (30; Mohammad Hafeez),
+        Middle Order (53; Shoaib Malik), Lower-order Finisher (24; Khushdil Shah).
+  \item \textbf{Bowling:} Strike Pacer (58; Shaheen Shah Afridi), Middle-overs Controller (34; Shadab
+        Khan), Change Bowler (21), Support Seamer (33; Haris Rauf).
+\end{itemize}
+
+\textbf{Stability fix.} A test that shuffles the input rows and refits showed that 17\% of bowlers changed
+role. K-Means with 20 restarts was landing in different local optima with nearly identical inertia
+(ARI as low as 0.34). With 500 restarts, the lowest-inertia partition is found every time: stability ARI
+is now 0.998 (batting) and 0.972 (bowling). The silhouette score barely moved, so it could not have
+detected the problem.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{20_clustering_choose_k.png}
+    \caption{Choosing $k$ (elbow and silhouette).}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{22_pca_biplot_roles.png}
+    \caption{PCA biplot coloured by role.}
+  \end{subfigure}
+  \caption{Unsupervised player roles.}
+  \label{fig:cl}
+\end{figure}
+
+\subsection{Fantasy XI (recommendation)}
+\textbf{Framing.} Each player's fantasy points in the next match are predicted from past form (last 5 and
+10 matches, career, venue and opponent averages) and their role. Players are then ranked and a valid XI
+is selected: 11 players, at most 7 from one team, at least 3 batters and 3 bowlers, plus a captain and
+vice-captain. There are 7,858 player-match rows.
+
+\begin{table}[H]
+\centering\small
+\caption{Recommender candidates (validation 2025).}
+\label{tab:rs}
+\begin{tabular}{lccccc}
+\toprule
+Scorer & train RMSE & valid RMSE & precision@11 & NDCG@11 & points captured \\
+\midrule
+RS1 Form (last 5) & 35.4 & 37.4 & 0.554 & 0.574 & 0.673 \\
+RS2 Career mean & 34.2 & 35.6 & 0.551 & 0.573 & 0.677 \\
+\textbf{RS3 Ridge ($\alpha=100$)} & 31.9 & \textbf{33.8} & \textbf{0.579} & \textbf{0.591} & \textbf{0.715} \\
+RS4 LightGBM & 29.5 & 34.3 & 0.576 & 0.582 & 0.692 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Result.} Ridge beats LightGBM. LightGBM's gap between train and validation RMSE is 4.8, against
+1.8 for Ridge: on a noisy target, the trees fit noise. On 2026 the Ridge XI captures 0.706 of the
+available points (form baseline 0.677), and the full XI with captain and vice-captain reaches 66\% of
+the best possible XI in hindsight.
+
+\shot[0.7]{29_xi_vs_best.png}{Recommended XI against the best XI in hindsight, 2026 matches.}{fig:xi}
+
+\subsection{Experiment tracking}
+MLflow stores every run (parameters, metrics and artifacts), with one experiment per task.
+Figure~\ref{fig:mlflow} shows the MLflow comparison view used to choose between candidates.
+
+\shot{mlflow_compare.png}{MLflow comparison of candidate runs.}{fig:mlflow}
+
+% ================================================================== 4
+\section{System Architecture}
+
+Figure~\ref{fig:arch} shows the components and how data flows between them. Training and serving share
+only the model registry: if validation, training or the quality gate fails, nothing is registered and
+the API keeps serving the last approved models.
+
+\diagram{system_architecture}{System architecture: Prefect training pipeline, model registry,
+FastAPI service, web front-end, notifications and CI/CD deployment.}{fig:arch}
+
+\begin{table}[H]
+\centering\small
+\caption{System components and tools.}
+\label{tab:tools}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Concern & Tool (open source) \\
+\midrule
+Data validation & pandera schemas + cross-table rules \\
+Models & scikit-learn, LightGBM, statsmodels (ARIMA) \\
+Experiment tracking & MLflow (SQLite backend) + CSV log \\
+Model registry & Versioned folders (\code{models/<task>/v<timestamp>/}) + \code{production.json} pointer, champion/challenger promotion \\
+Orchestration & Prefect 3 (server + PostgreSQL in Docker Compose) \\
+ML quality gate & DeepChecks (integrity, leakage, performance, overfitting, drift) \\
+Serving & FastAPI + Uvicorn; plain HTML/CSS/JS front-end at \code{/app/} \\
+Containers & Docker (multi-stage), Docker Compose \\
+CI/CD & GitHub Actions, GitHub Container Registry, Render \\
+Alerts & Discord webhooks \\
+Testing & pytest (318 tests, 91\% line coverage), ruff \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{API}
+The service loads all models once at startup and exposes 15 endpoints that accept three input types:
+JSON bodies, query parameters and file uploads (a Cricsheet match file or a CSV of game states). Measured
+on a laptop with one worker, the median latency is 4.2\,ms for win probability and 5.0\,ms for final
+score.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{endpoint-list.png}
+    \caption{Endpoint list (Swagger UI).}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{frontend.png}
+    \caption{Web front-end.}
+  \end{subfigure}
+  \caption{Serving layer.}
+  \label{fig:api}
+\end{figure}
+
+% ================================================================== 5
+\section{Containerization Workflow}
+
+\subsection{Images}
+The project builds three images:
+\begin{itemize}
+  \item \textbf{API} (\code{docker/Dockerfile.api}): a multi-stage build. The builder stage installs only
+        the serving dependencies, constrained by the lock file so that pickled models load with exactly
+        the library versions they were trained with, and removes the libraries' bundled test suites. The
+        runtime stage is \code{python:3.11-slim} plus \code{libgomp1} (needed by LightGBM). It runs as a
+        non-root user and defines a \code{HEALTHCHECK} on \code{/health}. Trained models from the CI
+        artifact are copied in, so each image is self-contained.
+  \item \textbf{Trainer} (\code{docker/Dockerfile.train}): runs the Prefect flow and by default serves the
+        \code{weekly-retrain} deployment.
+  \item \textbf{Naive} (\code{docker/Dockerfile.naive}): a deliberately unoptimised image (full base, whole
+        repository in one layer, development dependencies, runs as root), kept only for comparison.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Effect of image optimisation (\code{reports/docker_image_comparison.csv}).}
+\label{tab:docker}
+\begin{tabular}{lccccc}
+\toprule
+Image & Size (MB) & Cold build (s) & Rebuild after code edit (s) & Root & Healthcheck \\
+\midrule
+Naive & 2801 & 813 & 482 & yes & no \\
+\textbf{Optimised} & \textbf{609} & \textbf{151} & \textbf{3} & no & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The optimised image is 78\% smaller. Because the requirement files are copied before the source code, a
+code-only change reuses the cached dependency layer and rebuilds in 3\,s instead of 482\,s.
+
+\subsection{Compose stack}
+\code{docker-compose.yml} runs the full system locally with four services: \code{postgres} (Prefect's
+database), \code{prefect-server} (UI and API on port 4200), \code{trainer} (the scheduled pipeline) and
+\code{api} (port 8000). The trainer writes to a shared \code{./models} volume. After each run it calls
+\code{POST /admin/reload}, so a newly promoted model goes live without restarting the API.
+
+\diagram{containerization}{Containerization workflow: multi-stage image build, CI smoke test, registry
+push and deployment, and the local Docker Compose stack.}{fig:docker}
+
+\shot{docker-image-and-ps.png}{Built images and all Compose services running (\code{docker images},
+\code{docker compose ps}).}{fig:dockerps}
+
+% ================================================================== 6
+\section{CI/CD Pipeline}
+
+The pipeline (\code{.github/workflows/ci-cd.yml}) runs on GitHub Actions. Each job runs only if the jobs
+before it passed. Cheap checks come first, so most faults stop the pipeline within minutes, before any
+training happens.
+
+\diagram{cicd_pipeline}{CI/CD job graph, from lint to production deployment.}{fig:cicd}
+
+\begin{table}[H]
+\centering\small
+\caption{CI/CD jobs.}
+\label{tab:jobs}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Job & What it does \\
+\midrule
+\code{quality} & Lint with ruff. \\
+\code{tests} & Unit tests and API tests with mocked models; fails below 70\% coverage. \\
+\code{data-validation} & pandera validation of all 357 matches, Parquet build, full-dataset tests. Runs in parallel with \code{tests}. \\
+\code{train} & Runs the Prefect training flow, including the DeepChecks gate. Uploads \code{models/} as an artifact. \\
+\code{ml-tests} & Downloads that exact artifact and runs threshold, behavioural and API integration tests. \\
+\code{docker} & Builds the API image with the tested models, runs a container smoke test (health, 5 models, one prediction), checks that it runs as non-root and is under 1\,GB, then pushes it to GHCR with an immutable commit-SHA tag. \\
+\code{deploy} & Triggers a Render deploy of that exact \code{:sha} image, then runs a smoke test against the live URL. \\
+\code{notify} & Always runs; posts the overall result to Discord. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Triggers.} The pipeline runs on every push and pull request to \code{main}, on a weekly schedule
+(Monday 03:00 UTC, for continuous training), and on demand through \code{workflow_dispatch}. Pull requests
+run every job except the push and the deploy.
+
+\textbf{Lineage and safety.} The model that \code{train} produces is the one \code{ml-tests} checks,
+\code{docker} bakes in and \code{deploy} releases, so there is one traceable line from commit to model,
+image and deployment. Rolling back means redeploying a previous \code{:sha} image, with no rebuild. Other
+safeguards: dependencies are pinned with \code{PIP_CONSTRAINT}, \code{concurrency} cancels runs that a
+newer push supersedes, the default token has read-only permissions, and secrets come only from GitHub
+Secrets.
+
+\shot{ci-cd-graph.png}{A successful run of the CI/CD pipeline in GitHub Actions.}{fig:cigraph}
+
+% ================================================================== 7
+\section{Prefect Orchestration Flow}
+
+The training pipeline is a Prefect flow, \code{cricket-training-pipeline}
+(\code{flows/training_flow.py}). Figure~\ref{fig:prefect} shows its tasks and dependencies.
+
+\diagram{prefect_flow}{Prefect training flow: tasks, retries, the quality gate, registration and
+notification hooks.}{fig:prefect}
+
+\begin{itemize}
+  \item \textbf{ingest}: parses the raw JSON; retried up to 3 times with back-off (2\,s, 10\,s, 30\,s),
+        because transient faults such as disk or network errors can succeed on a retry.
+  \item \textbf{validate}: never retried. Bad data fails the same way every time, so the flow fails fast
+        and raises \code{DataValidationError}.
+  \item \textbf{persist}: writes Parquet only after validation passes, and is idempotent.
+  \item \textbf{training tasks}: win probability, final score and time series train concurrently
+        (\code{.submit()}). Clustering runs first because the recommender needs its roles. Each task has
+        one retry and a 30-minute timeout.
+  \item \textbf{deepchecks\_gate}: a blocking gate. Integrity, leakage, performance-floor or overfitting
+        failures stop the flow before registration. Drift only triggers a Discord warning, because the
+        fix for drift is retraining on recent data.
+  \item \textbf{register}: saves a new immutable version, re-scores the current champion on the same test
+        set, and promotes the challenger only if it is at least as good.
+  \item \textbf{Hooks}: \code{on_completion} and \code{on_failure} send Discord messages; the flow ends by
+        asking the API to reload its models.
+\end{itemize}
+
+The flow is deployed as \code{weekly-retrain} with the cron schedule \code{0 3 * * 1}. A full run takes
+about 3 minutes.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{prefect.png}
+    \caption{Successful flow run.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{prefect-failed.png}
+    \caption{Failed run stopped before registration.}
+  \end{subfigure}
+  \caption{Prefect UI.}
+  \label{fig:prefectui}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{discord-message.png}
+    \caption{Training summary.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}
+    \includegraphics[width=\linewidth]{discord-failed.png}
+    \caption{Failure alert.}
+  \end{subfigure}
+  \caption{Discord notifications from the pipeline.}
+  \label{fig:discord}
+\end{figure}
+
+% ================================================================== 8
+\section{Testing and ML Validation}
+
+The suite has 318 tests (176 unit, 46 API tests with fake models, 4 full-dataset, 84 ML and 8 API
+integration tests), with 91\% line coverage. Behavioural tests check model logic directly: for example,
+losing a wicket must lower the projected score, and win probability must fall as the required rate
+rises.
+
+Negative tests confirm that the DeepChecks gate blocks what it should: a dummy classifier (AUC 0.5), an
+unpruned decision tree (overfitting) and a feature equal to the label (leakage) are all blocked. The gate
+also reported real drift between training data and the 2026 season. For example, the chasing team's win
+rate rose from 53.5\% to 64.7\%, and 2026 was played at only two venues. These were raised as warnings,
+not blockers.
+
+% ================================================================== 9
+\section{Final Observations}
+
+\subsection{Best-performing models}
+Simple, well-featured models won where the signal is weak. Logistic regression won win probability (test
+ROC-AUC 0.917) because of engineered features such as \code{runs_per_wicket}. Ridge beat LightGBM for the
+fantasy XI. LightGBM won only where the data had real non-linear structure (final score, next over), and
+even there linear leaves were needed so that it behaves sensibly in rare states.
+
+\subsection{Data-quality issues}
+Wides and no-balls are not legal deliveries, so counting balls by position gave wrong \code{balls_left}
+values. Reduced-overs and D/L matches (11) had targets that do not match a 20-over innings, and including
+them would have produced \code{balls_left} values wrong by up to 60 balls. Two innings had 121 legal
+balls, which broke an early validation rule. A stadium rename split one venue into two. Each problem is
+now handled in the parser and enforced by a pandera schema.
+
+\subsection{Overfitting and underfitting}
+\begin{itemize}
+  \item \textbf{Overfitting:} default LightGBM reached train AUC 0.999 but validation AUC 0.828 (win
+        probability), and train MAE 9.8 against validation 16.4 (final score). The trees memorised each
+        innings' total, because all checkpoints of one innings share one label. Adding venue to the
+        win-probability model improved train log loss but worsened validation (0.378 against 0.320).
+  \item \textbf{Underfitting:} the 3-feature logistic model and the naive forecasts (negative $R^2$)
+        missed structure that richer features captured.
+  \item \textbf{Bias and variance in the recommender:} recent form is noisy (high variance), career mean
+        is stale (high bias), and Ridge blends both.
+\end{itemize}
+
+\subsection{Deployment speed with CI/CD}
+\begin{table}[H]
+\centering\small
+\caption{Manual release compared with the automated pipeline.}
+\label{tab:speed}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Measure & Manual & CI/CD \\
+\midrule
+Human steps to ship a change & About 10 (lint, test, validate, train, check, build, tag, push, deploy, verify) & 1 (\code{git push}) \\
+Rebuild after a code edit & 482\,s (naive image) & 3\,s (layer caching) \\
+Chance of skipping a check & Depends on the person & None: enforced by job dependencies \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Reliability with Prefect}
+An experiment simulated a 30\% chance of failure on every ingest attempt and ran the pipeline 50 times for
+each retry setting (Table~\ref{tab:rel}). The measured success rates match the theoretical
+$1-0.3^{r+1}$. In a second demonstration, a corrupted ball (9 runs off the bat) failed validation
+immediately, with no retries. Nothing was registered or written, and the API kept serving the previous
+models.
+
+\begin{table}[H]
+\centering\small
+\caption{Pipeline success rate against number of retries (\code{reports/reliability.csv}).}
+\label{tab:rel}
+\begin{tabular}{cccc}
+\toprule
+Retries & Succeeded & Measured rate & Theory \\
+\midrule
+0 & 33/50 & 0.66 & 0.700 \\
+1 & 47/50 & 0.94 & 0.910 \\
+3 & 50/50 & 1.00 & 0.992 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Key lesson}
+Aggregate metrics hid every serious flaw in this project: the late-wicket errors, the flat score
+projection and the unstable clusters. Behavioural tests, manual what-if checks and stability tests found
+them. These checks are now part of model selection and of the CI pipeline.
+
+% ================================================================== 10
+\section{Limitations}
+\begin{itemize}
+  \item \textbf{Small dataset:} 357 matches, and the 2026 test season has only 43, so test metrics have
+        wide confidence intervals.
+  \item \textbf{Missing context:} no player attributes (bowling style, batting hand) and no match
+        conditions (pitch, weather, dew).
+  \item \textbf{Scope:} win probability covers the second innings only, and the fantasy scoring rules are
+        simplified.
+  \item \textbf{Mild leakage:} player roles are learned from all seasons, so the recommender sees a little
+        future information.
+  \item \textbf{Calibration drift:} chasing teams won 67\% of 2026 matches, and the win-probability model
+        under-estimates them.
+  \item \textbf{Hosting:} free-tier hosting has cold starts and 512\,MB of RAM, and the public API has no
+        authentication or rate limiting.
+  \item \textbf{Drift handling:} drift is detected and reported, but does not trigger retraining
+        automatically.
+\end{itemize}
+
+\section{Future Work}
+\begin{itemize}
+  \item Add IPL and BBL data from Cricsheet (same format) for about five times more training data.
+  \item Add first-innings win probability, and recalibrate on recent matches (isotonic or Platt scaling).
+  \item Monitor production: compare logged predictions with the training distribution on a schedule and
+        trigger retraining automatically (Google's MLOps level 2).
+  \item Version data with DVC and run a dedicated MLflow model-registry server.
+  \item Select the exact optimal XI with integer linear programming (PuLP), add a per-role maximum, and
+        explain predictions with SHAP.
+  \item Ingest live ball-by-ball feeds for streaming predictions; deploy on Kubernetes with autoscaling,
+        API keys and rate limiting.
+\end{itemize}
+
+% ================================================================== refs
+\section*{References}
+\addcontentsline{toc}{section}{References}
+\begin{enumerate}[label={[\arabic*]}]
+  \item Cricsheet, ball-by-ball cricket data, \url{https://cricsheet.org}. ODC-By 1.0.
+  \item Prefect documentation, \url{https://docs.prefect.io}.
+  \item MLflow documentation, \url{https://mlflow.org/docs}.
+  \item DeepChecks documentation, \url{https://docs.deepchecks.com}.
+  \item pandera documentation, \url{https://pandera.readthedocs.io}.
+  \item FastAPI documentation, \url{https://fastapi.tiangolo.com}.
+  \item G.~Ke et al., ``LightGBM: A highly efficient gradient boosting decision tree,'' \emph{NeurIPS}, 2017.
+  \item M.~T.~Ribeiro, T.~Wu, C.~Guestrin and S.~Singh, ``Beyond accuracy: Behavioral testing of NLP
+        models with CheckList,'' \emph{ACL}, 2020.
+  \item Google Cloud, ``MLOps: Continuous delivery and automation pipelines in machine learning.''
+\end{enumerate}
+
+\end{document}

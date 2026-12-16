@@ -1,4 +1,4 @@
-# Cricket Match Intelligence
+# CricSense AI: Cricket Match Intelligence
 
 [![ci-cd](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml)
 
@@ -6,7 +6,65 @@ Machine learning for the Pakistan Super League (PSL): live win probability, proj
 player roles and fantasy team selection. All of it is trained by one automated
 pipeline and served through one API.
 
-Semester project for **CS351 Artificial Intelligence**. Domain: **Entertainment & Media** (sports analytics).
+Semester project for **CS351 Artificial Intelligence**, Ghulam Ishaq Khan Institute (GIKI).
+Domain: **Entertainment & Media** (sports analytics).
+
+- **Report:** [report/main.tex](report/main.tex)
+- **Viva guide (PDF):** [docs/viva/CricSense_Viva_Guide.pdf](docs/viva/CricSense_Viva_Guide.pdf)
+
+## Group members
+
+| Name | Registration No. | Responsibilities |
+|---|---|---|
+| Hamza Khan | 2024208 | Data cleaning, CI/CD and deployment, fantasy XI recommender, player-role clustering |
+| Deepak Kumar | 2024149 | Run-rate time series, FastAPI backend |
+| Faseeh Ansary | 2024172 | Web front-end, win probability (classification) |
+| Hamza Ali | 2024204 | Final score (LightGBM regression), testing |
+
+### Responsibilities and contributions
+
+**Hamza Khan: data cleaning, CI/CD and deployment, recommender, clustering**
+- Cricsheet parser and cleaning rules (legal balls, super overs, D/L and reduced matches, venue
+  aliases) and pandera validation: [src/cricket/ingest/](src/cricket/ingest/),
+  [src/cricket/validation/](src/cricket/validation/)
+- GitHub Actions pipeline, Docker images, GHCR push and Render deployment:
+  [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml), [docker/](docker/),
+  [docker-compose.yml](docker-compose.yml), [scripts/smoke_test.py](scripts/smoke_test.py)
+- Player roles with PCA + K-Means (choice of k, stability fix, role naming):
+  [src/cricket/features/players.py](src/cricket/features/players.py),
+  [src/cricket/models/train_clustering.py](src/cricket/models/train_clustering.py),
+  [notebooks/05_player_roles.ipynb](notebooks/05_player_roles.ipynb)
+- Fantasy XI recommender (point-in-time form features, Ridge scorer, team rules):
+  [src/cricket/features/fantasy.py](src/cricket/features/fantasy.py),
+  [src/cricket/models/train_recommender.py](src/cricket/models/train_recommender.py),
+  [notebooks/06_fantasy_recommender.ipynb](notebooks/06_fantasy_recommender.ipynb)
+
+**Deepak Kumar: run-rate time series, FastAPI backend**
+- Next-over runs with lag features and LightGBM, and the season run-rate trend (ADF/KPSS, ARIMA,
+  walk-forward evaluation): [src/cricket/features/timeseries.py](src/cricket/features/timeseries.py),
+  [src/cricket/models/train_timeseries.py](src/cricket/models/train_timeseries.py),
+  [notebooks/04_run_rate_timeseries.ipynb](notebooks/04_run_rate_timeseries.ipynb)
+- FastAPI service: model loading at startup, request schemas, routers, file uploads, logging and
+  hot reload: [api/](api/), [scripts/benchmark_api.py](scripts/benchmark_api.py)
+
+**Faseeh Ansary: web front-end, win probability**
+- Web page served at `/app/` (live chase, innings projection, fantasy XI, players):
+  [frontend/](frontend/)
+- Win-probability classifier (chase features, logistic regression ladder, late-wickets fix, rule
+  layer for decided states): [src/cricket/features/win_prob.py](src/cricket/features/win_prob.py),
+  [src/cricket/models/train_win_prob.py](src/cricket/models/train_win_prob.py),
+  [src/cricket/models/predict.py](src/cricket/models/predict.py),
+  [notebooks/02_win_prob.ipynb](notebooks/02_win_prob.ipynb)
+
+**Hamza Ali: final score, testing**
+- Final-score regression (TV heuristic baseline, LightGBM ladder, linear leaves, wicket gate,
+  conformal prediction range): [src/cricket/features/score.py](src/cricket/features/score.py),
+  [src/cricket/models/train_score.py](src/cricket/models/train_score.py),
+  [notebooks/03_final_score.ipynb](notebooks/03_final_score.ipynb)
+- pytest suite (unit, API, data and ML tests, including behavioural tests): [tests/](tests/)
+
+All members reviewed the whole system and can explain every part of it; the viva guide is the shared
+study material.
 
 ## Results
 
@@ -44,8 +102,21 @@ fails, nothing is registered and the API keeps serving the last approved models.
 
 ## Quick start
 
-You need Python 3.11. The raw data is included in the repository; trained models are not, so run
-the pipeline once before starting the API.
+### Prerequisites
+
+- Python 3.11 and Git
+- Docker with Docker Compose (only for the container route below)
+- About 2 GB of free disk space for the dependencies
+
+The raw data (357 Cricsheet match files) is included in the repository. Trained models are not,
+so run the pipeline once before starting the API.
+
+```bash
+git clone https://github.com/hamzak22/cricsense-AI.git
+cd cricsense-AI
+```
+
+### Local setup
 
 Windows (PowerShell):
 
@@ -56,8 +127,15 @@ python -m pip install --upgrade pip
 pip install -r requirements/dev.txt
 pip install -e .
 
-python -m flows.training_flow            # ingest, validate, train, check, register
+python -m flows.training_flow            # ingest, validate, train, check, register (about 3 min)
 uvicorn api.main:app --port 8000         # then open http://127.0.0.1:8000/app/
+```
+
+Check that it works:
+
+```bash
+curl http://127.0.0.1:8000/health        # "status": "ok" and 5 models loaded
+python scripts/smoke_test.py http://127.0.0.1:8000
 ```
 
 On macOS or Linux, create the environment with `python3.11 -m venv .venv` and activate it with
@@ -171,8 +249,22 @@ ruff check .                                       # lint
 There are 318 tests, with 91% line coverage for the full suite. They include behavioural tests, for
 example that losing a wicket always lowers the projected score late in an innings.
 
-The [CI workflow](.github/workflows/ci-cd.yml) is set up to run lint, tests, data validation, training
-and model tests in that order on every push to `main`.
+## CI/CD
+
+[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on every push and pull request to
+`main`, every Monday at 03:00 UTC (scheduled retraining) and on demand (`workflow_dispatch`). Each job
+starts only if the jobs before it passed:
+
+```text
+quality (ruff) -> tests (coverage >= 70%) || data-validation (pandera, 357 matches)
+  -> train (Prefect flow + DeepChecks gate) -> ml-tests (on the trained models)
+  -> docker (build, smoke test, non-root, < 1 GB, push to GHCR with the commit SHA tag)
+  -> deploy (Render deploy of that exact image + live smoke test) -> notify (Discord)
+```
+
+Pull requests run everything except the image push and the deploy. The deploy needs the
+`RENDER_DEPLOY_HOOK_URL` secret and the `PROD_URL` variable; Discord needs `DISCORD_WEBHOOK_URL`.
+Without them those steps are skipped, not failed.
 
 ## Project structure
 
@@ -192,7 +284,8 @@ reports/             Result tables, experiment log and figures
 scripts/             Container smoke test, API latency and reliability experiments
 docker/              API and trainer images (plus a naive one for comparison)
 data/raw/psl/        Cricsheet match files
-docs/                Roadmap, findings log and viva guide
+docs/                Roadmap, findings log and viva guide (docs/viva/)
+report/              Project report (LaTeX) with diagrams and screenshots
 ```
 
 ## Data and licence
