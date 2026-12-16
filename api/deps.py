@@ -22,7 +22,7 @@ from cricket.logging_utils import get_logger
 from cricket.models.registry import load_production
 
 log = get_logger("api")
-TASKS = ["win_prob", "final_score", "timeseries", "clustering", "association", "recommender"]
+TASKS = ["win_prob", "final_score", "timeseries", "clustering", "recommender"]
 _log_lock = threading.Lock()
 
 

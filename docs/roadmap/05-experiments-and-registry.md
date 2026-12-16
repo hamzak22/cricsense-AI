@@ -158,7 +158,6 @@ def rollback(task: str, to_version: str, models_dir: Path = MODELS_DIR) -> None:
 | `final_score` | model, features, model_name | test `mae` ↓ |
 | `timeseries` | model, features, model_name, arima_summary | test `mae` ↓ |
 | `clustering` | bat/bowl pipelines, cluster-name maps, roles table, PCA coordinates | silhouette ↑ |
-| `association` | rules DataFrame, head_to_head DataFrame | none (descriptive, always promote) |
 | `recommender` | model, features, snapshot, venue_means, opp_means, prior | test `points_captured` ↑ |
 
 **Never put training DataFrames in bundles.** The API image would bloat, and you'd be shipping data you don't need at serving time.
@@ -179,7 +178,6 @@ In CI, the `models/` folder starts empty on every run, so the first model is alw
 | Next-over runs | TS0 naive | TS3 LightGBM lags | valid MAE | RMSE |
 | Season trend | naive / rolling-20 | ARIMA | walk-forward MAE | AIC |
 | Clustering | CL1 K-Means without PCA | CL2 PCA + K-Means | silhouette | Davies–Bouldin, explained variance |
-| Association | AR1 Apriori | AR2 FP-Growth | runtime, #rules | support sweep |
 | Recommender | RS1 form5 ranking | RS3 LightGBM | valid NDCG@11 | precision@11, points captured, RMSE |
 
 **Minimum count:** 25+ logged runs, which is clearly "multiple experiments".

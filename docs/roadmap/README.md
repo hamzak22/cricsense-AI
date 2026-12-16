@@ -17,7 +17,7 @@ This roadmap covers building the whole project from an empty folder. There is on
 | 0 | this file | Overview, architecture, setup, schedule | — |
 | 1 | [01-data-pipeline.md](01-data-pipeline.md) | JSON parsing, cleaning, validation | Data ingestion, data validation |
 | 2 | [02-supervised-models.md](02-supervised-models.md) | Win probability (classification), final score (regression), run-rate forecasting (time series) | Obj. 1, 6 |
-| 3 | [03-unsupervised-models.md](03-unsupervised-models.md) | PCA + player-role clustering, association rules | Obj. 1, 6 |
+| 3 | [03-unsupervised-models.md](03-unsupervised-models.md) | PCA + player-role clustering | Obj. 1, 6 |
 | 4 | [04-recommender.md](04-recommender.md) | Fantasy XI recommender | Obj. 1, 6 |
 | 5 | [05-experiments-and-registry.md](05-experiments-and-registry.md) | Experiment tracking, model versioning, champion/challenger | Obj. 3, 6 |
 | 6 | [06-prefect-orchestration.md](06-prefect-orchestration.md) | Prefect flow, retries, notifications, scheduling | Obj. 3 |
@@ -31,7 +31,7 @@ This roadmap covers building the whole project from an empty folder. There is on
 
 ## 1. What you are building
 
-One system that turns raw ball-by-ball JSON into six ML capabilities, served through one API and kept up to date by an automated pipeline.
+One system that turns raw ball-by-ball JSON into five ML capabilities, served through one API and kept up to date by an automated pipeline.
 
 | ML task (brief) | Your feature | Model (baseline → improved) |
 |---|---|---|
@@ -40,7 +40,6 @@ One system that turns raw ball-by-ball JSON into six ML capabilities, served thr
 | Time series | Next-over runs and projected run-rate curve; season scoring trend | Naive / moving average → ARIMA → LightGBM with lags |
 | Dimensionality reduction | PCA on player statistic vectors | PCA (keep 90% variance) |
 | Clustering | Player roles (batting and bowling) | K-Means → compared with Agglomerative / GMM |
-| Association | Role-vs-role matchup patterns (phase, roles → outcome) | Apriori / FP-Growth |
 | Recommendation | Fantasy XI picker with captain and vice-captain | Form ranking → LightGBM points model + constrained selection |
 
 ### System architecture
@@ -83,7 +82,7 @@ flowchart LR
 | Language | **Python 3.11** | DeepChecks and some ML libraries are not reliable on 3.13 yet. 3.11 is the safe choice. |
 | Data | pandas, pyarrow (Parquet) | Parquet is columnar, typed and compressed: much faster than re-parsing 357 JSON files |
 | Validation | pandera | Declarative DataFrame schemas that fail loudly in CI |
-| ML | scikit-learn, LightGBM, statsmodels, mlxtend | Standard, well documented, fast on CPU |
+| ML | scikit-learn, LightGBM, statsmodels | Standard, well documented, fast on CPU |
 | Experiment tracking | MLflow (SQLite backend) + CSV log | Compare runs in a UI; the CSV is easy to put in the report |
 | Orchestration | Prefect 3 | Pure Python decorators, retries, UI, scheduling |
 | ML testing | DeepChecks (Evidently as fallback) | Integrity, drift and performance suites with pass/fail conditions |
@@ -123,7 +122,6 @@ cricket-intel/                      # rename CS351_Project → git repo root
 │   │   ├── score.py
 │   │   ├── timeseries.py
 │   │   ├── players.py              # batting/bowling aggregates
-│   │   ├── matchups.py             # transactions for association rules
 │   │   └── fantasy.py              # fantasy points + form features
 │   ├── models/
 │   │   ├── __init__.py
@@ -131,7 +129,6 @@ cricket-intel/                      # rename CS351_Project → git repo root
 │   │   ├── train_score.py
 │   │   ├── train_timeseries.py
 │   │   ├── train_clustering.py
-│   │   ├── train_association.py
 │   │   ├── train_recommender.py
 │   │   ├── selection.py            # constrained XI selection
 │   │   └── registry.py             # save / load / promote versions
@@ -152,7 +149,6 @@ cricket-intel/                      # rename CS351_Project → git repo root
 │       ├── __init__.py
 │       ├── predict.py
 │       ├── players.py
-│       ├── matchups.py
 │       ├── recommend.py
 │       └── upload.py
 ├── tests/
@@ -236,7 +232,6 @@ pydantic>=2
 prefect>=3
 mlflow
 statsmodels
-mlxtend>=0.23.2         # association_rules() needs num_itemsets
 pandera
 deepchecks
 matplotlib
@@ -325,7 +320,7 @@ Commit the raw JSON (30 MB across 357 small files is fine for Git), so CI can ac
 | Sat 5 Dec | 2 | pandera validation, parser unit tests, EDA notebook (figures for the report) | 1, 8 |
 | Sun 6 Dec | 3 | Win probability: features, logistic-regression experiments | 2 |
 | Mon 7 Dec | 4 | Final score regression + time series | 2 |
-| Tue 8 Dec | 5 | Player aggregates, PCA, clustering, cluster naming; association rules | 3 |
+| Tue 8 Dec | 5 | Player aggregates, PCA, clustering, cluster naming | 3 |
 | Wed 9 Dec | 6 | Fantasy points, recommender model, XI selection | 4 |
 | Thu 10 Dec | 7 | Registry, MLflow tracking, Prefect flow with retries and Discord | 5, 6 |
 | Fri 11 Dec | 8 | FastAPI: all routers, file upload, logging | 7 |
@@ -346,7 +341,7 @@ Commit the raw JSON (30 MB across 357 small files is fine for Git), so CI can ac
 | Brief requirement | Where it is met |
 |---|---|
 | Domain stated in intro | Report §1: "Entertainment & Media" |
-| Classification, regression, dim. reduction, recommendation, time series, clustering, association | Modules 2, 3, 4 |
+| Classification, regression, dim. reduction, recommendation, time series, clustering | Modules 2, 3, 4 |
 | FastAPI real-time predictions | Module 7 |
 | JSON / file upload / numeric inputs | `/predict/*` (JSON), `/upload/match` and `/upload/score-batch` (files), query params (numeric) |
 | Efficient model loading, logging, structure | `lifespan` loading once at startup, request-logging middleware, `src/` layout |

@@ -1,4 +1,4 @@
-"""Choices for the web page's dropdowns: venues, teams with recent squads, matchup pairs.
+"""Choices for the web page's dropdowns: venues and teams with recent squads.
 
 Everything is read from the loaded bundles, so the options always match what the models
 were trained on. A missing model gives empty lists here instead of failing the page.
@@ -27,12 +27,8 @@ def _teams(store: ModelStore) -> list[dict]:
     return teams
 
 
-@router.get("/meta", summary="Known venues, teams with recent squads, batter-bowler pairs")
+@router.get("/meta", summary="Known venues and teams with recent squads")
 def meta(store: ModelStore = Depends(get_store)):
     venues = {v for t in ("win_prob", "final_score")
               for v in store.bundles.get(t, {}).get("venues", [])}
-    pairs = {}
-    if "association" in store.bundles:
-        h = store.bundles["association"]["head_to_head"]
-        pairs = {b: sorted(g.bowler.unique()) for b, g in h.groupby("batter")}
-    return {"venues": sorted(venues), "teams": _teams(store), "matchup_pairs": pairs}
+    return {"venues": sorted(venues), "teams": _teams(store)}

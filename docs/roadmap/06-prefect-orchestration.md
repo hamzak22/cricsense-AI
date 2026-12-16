@@ -15,10 +15,9 @@ flowchart TD
     B --> C2[train_final_score]
     B --> C3[train_timeseries]
     B --> C4[train_clustering]
-    C4 --> C5[train_association]
     C4 --> C6[train_recommender]
     C1 & C2 --> D[deepchecks_gate<br/>integrity · drift · performance]
-    C3 & C5 & C6 --> E
+    C3 & C6 --> E
     D --> E[register<br/>save version + champion/challenger]
     E --> F[notify summary → Discord]
     A -. failure .-> X[on_failure hook → Discord ❌]
@@ -27,7 +26,7 @@ flowchart TD
 ```
 
 - Tasks with no dependency between them (C1, C2, C3, C4) run **concurrently** via `.submit()`.
-- Association and recommender wait for clustering, because they need the roles.
+- The recommender waits for clustering, because it needs the roles.
 - If anything fails, the flow ends in `Failed` and the failure hook posts to Discord. Nothing is registered, so the API keeps serving the last good model.
 
 ---
@@ -59,7 +58,6 @@ from cricket.config import PROCESSED_DIR, RAW_DIR
 from cricket.evaluation.deepchecks_suite import run_gate
 from cricket.ingest.parser import build_tables, data_fingerprint, save_tables
 from cricket.models.registry import promote_if_better, save_bundle
-from cricket.models.train_association import train_association
 from cricket.models.train_clustering import train_clustering
 from cricket.models.train_recommender import train_recommender
 from cricket.models.train_score import train_score
@@ -125,10 +123,6 @@ def train_clustering_task(d):
     return train_clustering(d)
 
 @task(retries=1, **TASK_DEFAULTS)
-def train_association_task(d, roles):
-    return train_association(d, roles)
-
-@task(retries=1, **TASK_DEFAULTS)
 def train_recommender_task(d, m, s, roles):
     return train_recommender(d, m, s, roles)
 
@@ -160,10 +154,9 @@ def training_pipeline(raw_dir: str = str(RAW_DIR), run_deepchecks: bool = True) 
     wp = train_win_prob_task.submit(d, m)
     fs = train_score_task.submit(d, m)
     ts = train_timeseries_task.submit(d, m)
-    cl = train_clustering_task(d)                        # roles feed the next two tasks
-    ar = train_association_task.submit(d, cl["roles"])
+    cl = train_clustering_task(d)                        # roles feed the recommender
     rs = train_recommender_task.submit(d, m, s, cl["roles"])
-    results = [wp.result(), fs.result(), ts.result(), cl, ar.result(), rs.result()]
+    results = [wp.result(), fs.result(), ts.result(), cl, rs.result()]
 
     if run_deepchecks:
         deepchecks_gate(results)

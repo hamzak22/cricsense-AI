@@ -115,7 +115,6 @@ mistune==3.4.0
 mlflow==3.18.0
 mlflow-skinny==3.18.0
 mlflow-tracing==3.18.0
-mlxtend==0.23.4
 multidict==7.2.1
 mypy_extensions==1.2.0
 narwhals==2.30.0

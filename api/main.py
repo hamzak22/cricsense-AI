@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from api.deps import TASKS, ModelStore, get_store, log
-from api.routers import matchups, meta, players, predict, recommend, upload
+from api.routers import meta, players, predict, recommend, upload
 from cricket.config import ROOT
 
 FRONTEND_DIR = ROOT / "frontend"
@@ -40,7 +40,7 @@ app = FastAPI(
     description=(
         "PSL ball-by-ball machine learning: live win probability (classification), "
         "projected total (regression), next-over runs (time series), player roles "
-        "(PCA + K-Means), matchup rules (Apriori) and a fantasy XI recommender.\n\n"
+        "(PCA + K-Means) and a fantasy XI recommender.\n\n"
         "Input types: JSON bodies, numeric query parameters and file uploads."),
     version="1.0.0",
     lifespan=lifespan,
@@ -72,8 +72,7 @@ async def pydantic_error(_: Request, exc: ValidationError):
                                                                        include_context=False)})
 
 
-for r in (predict.router, upload.router, players.router, matchups.router, recommend.router,
-          meta.router):
+for r in (predict.router, upload.router, players.router, recommend.router, meta.router):
     app.include_router(r)
 
 # The web page. Optional: an image built without frontend/ still serves the API.

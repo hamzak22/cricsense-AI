@@ -15,7 +15,6 @@
     <a href="#innings">Innings projection</a>
     <a href="#fantasy">Fantasy XI</a>
     <a href="#players">Players</a>
-    <a href="#matchups">Matchups</a>
   </nav>
 </header>
 
@@ -136,36 +135,6 @@
     </div>
   </section>
 
-  <!-- ============================================================ matchups -->
-  <section id="matchups" class="view" hidden>
-    <h1>Who has the upper hand?</h1>
-    <p class="lede">Look up a batter against a bowler, or see which situations lead to wickets and boundaries.</p>
-    <div class="panel">
-      <h2>Batter against bowler</h2>
-      <p class="hint">Pairs that have met for at least 20 balls in the PSL.</p>
-      <div class="row">
-        <label class="field">Batter<select id="m-batter"></select></label>
-        <label class="field">Bowler<select id="m-bowler"></select></label>
-      </div>
-      <div id="h2h"></div>
-    </div>
-    <div class="panel">
-      <h2>Patterns by situation</h2>
-      <div class="row" id="rule-filters">
-        <label class="field">What happens<select id="r-outcome">
-          <option value="wicket">Wicket</option><option value="six">Six</option><option value="four">Four</option>
-          <option value="dot">Dot ball</option><option value="runs_1_3">1 to 3 runs</option><option value="extra">Extra</option>
-        </select></label>
-        <label class="field">Phase<select id="r-phase">
-          <option value="">Any</option><option value="powerplay">Powerplay</option><option value="middle">Middle overs</option><option value="death">Death overs</option>
-        </select></label>
-        <label class="field">Batter’s role<select id="r-bat"></select></label>
-        <label class="field">Bowler’s role<select id="r-bowl"></select></label>
-      </div>
-      <p class="error" id="matchups-error" role="alert" hidden></p>
-      <div id="rules"></div>
-    </div>
-  </section>
 </main>
 
 <footer>

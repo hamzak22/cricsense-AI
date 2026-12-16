@@ -59,11 +59,6 @@ def test_player_search_and_role(client):
     assert body["batting"] or body["bowling"]
 
 
-def test_rules_phase_filter(client):
-    rules = client.get("/matchups/rules", params={"phase": "death", "limit": 20}).json()["rules"]
-    assert rules and all("phase=death" in r["antecedents"] for r in rules)
-
-
 def test_fantasy_xi_real_match(client):
     """The real XIs of the last match in the data -> a valid fantasy XI."""
     import pandas as pd

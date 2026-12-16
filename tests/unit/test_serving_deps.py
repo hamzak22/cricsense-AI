@@ -7,8 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TRAINING_ONLY = ["mlxtend", "prefect", "mlflow", "deepchecks", "statsmodels", "pandera",
-                 "matplotlib"]
+TRAINING_ONLY = ["prefect", "mlflow", "deepchecks", "statsmodels", "pandera", "matplotlib"]
 
 
 def test_api_imports_no_training_only_libraries():

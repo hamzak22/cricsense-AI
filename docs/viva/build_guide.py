@@ -209,18 +209,14 @@ def flow_diagram():
     for cx, (n, note) in zip(centers, names, strict=True):
         arrow(cx, 213, cx, 196)
         box(cx - 45, 166, 90, n, note)
-    # dependants of clustering
+    # dependant of clustering
     arrow(324, 166, 324, 140)
-    line(324, 152, 422, 152)
-    arrow(422, 152, 422, 140)
-    box(279, 110, 90, "train_association")
-    box(374, 110, 96, "train_recommender")
+    box(279, 110, 90, "train_recommender")
     # collector bus to the gate
     for cx in centers[:3]:
         line(cx, 166, cx, 92)
     line(324, 110, 324, 92)
-    line(422, 110, 422, 92)
-    line(47, 92, 422, 92)
+    line(47, 92, 324, 92)
     arrow(75, 92, 75, 72)
     box(25, 42, w, "deepchecks_gate", "blocking quality gate")
     box(185, 42, w, "register", "version + champion/challenger")
@@ -354,7 +350,6 @@ models/win_prob/
              ["timeseries (next-over runs)", "test MAE", "lower is better"],
              ["clustering", "batting silhouette", "higher is better"],
              ["recommender", "test points captured", "higher is better"],
-             ["association", "none (descriptive)", "always promoted"],
          ], [3, 3, 2]),
          P("<b>The fairness problem (we implemented the fix):</b> the champion's stored score was "
            "measured on the test season of its day. If new data arrives, the challenger is tested on a "
@@ -423,8 +418,7 @@ def chapter10():
              ["4 trainings concurrent", "win prob, final score, time series and clustering do not "
               "depend on each other: " + C(".submit()") + " returns a future, " + C(".result()")
               + " waits for it"],
-             ["clustering first for two tasks", "association rules and the recommender need the "
-              "player roles"],
+             ["clustering before the recommender", "the recommender needs the player roles"],
              ["register last", "Only after every model trained and passed the gate; a failure "
               "anywhere earlier promotes nothing"],
          ], [2.2, 6]),
@@ -479,7 +473,6 @@ with retries:  Running -> Failed attempt -> AwaitingRetry -> Retrying -> Complet
 Training summary (data 7700692fec83)
 • win_prob: v20261216-100556 PROMOTED (log_loss=0.3736 vs champion 0.3747)
 • final_score: v20261209-153644 PROMOTED (mae=13.9873 vs champion 13.9873)
-• association: v20261209-153645 PROMOTED
 """),
          P("10.6 Caching, deployments and scheduling", "h2"),
          B("<b>cache_policy=NO_CACHE:</b> Prefect 3 caches a task result by hashing its inputs. Our "
@@ -548,7 +541,6 @@ def chapter11():
              ["POST /predict/next-overs", "JSON body (runs per over)", "time series, recursive"],
              ["GET /players/search, /players/{name}/role, /players/roles", "query / path params",
               "clustering (+ PCA coordinates)"],
-             ["GET /matchups/rules, /matchups/head-to-head", "query params", "association rules"],
              ["POST /recommend/fantasy-xi", "JSON body (two squads)", "recommender"],
              ["POST /upload/match", "file upload: Cricsheet JSON", "win-prob curve per over"],
              ["POST /upload/score-batch", "file upload: CSV", "batch final-score predictions"],
@@ -574,7 +566,7 @@ def chapter11():
              ["200", "OK", "Any valid prediction"],
              ["400", "The request could not be parsed at all", "Uploaded file is not JSON / not CSV"],
              ["403", "Forbidden", "/admin/reload with a wrong token, or no token configured"],
-             ["404", "Resource not found", "Unknown player; head-to-head pair with < 20 balls"],
+             ["404", "Resource not found", "Unknown player"],
              ["413", "Payload too large", "Upload over 2 MB, or CSV over 5,000 rows"],
              ["422", "Parsed fine, but breaks the schema or a rule", "11 wickets; runs_last3 > runs; "
               "a projection before over 5; duplicate names in squads"],
@@ -759,7 +751,7 @@ def chapter12():
            "fails → the flow ends Failed → Discord failure alert → nothing is registered and the API keeps "
            "the last good models. <b>Warning path:</b> drift findings go to the HTML report, "
            + C("reports/deepchecks_gate.csv") + " and a Discord drift warning; the models are still "
-           "registered. Clustering and association rules have no label, so they skip the gate."),
+           "registered. Clustering has no label, so it skips the gate."),
          P("<b>Policy to defend:</b> drift is a warning, not a blocker, because retraining on "
            "recent data <i>is</i> the cure for drift. Blocking would keep the older, more drifted "
            "model in production. Integrity, leakage and performance failures mean the new model is "
@@ -962,7 +954,7 @@ def chapter14():
     s = [PageBreak(), P("14. MLOps quick-revision question bank", "h1")]
     s += [qa(q, a) for q, a in [
         ("What does the pipeline do, in one sentence?",
-         "Prefect flow: ingest (retries) → validate (fail fast) → persist → train 6 models "
+         "Prefect flow: ingest (retries) → validate (fail fast) → persist → train 5 models "
          "(4 in parallel) → quality gate → register with champion/challenger → Discord summary."),
         ("Where is every experiment recorded?",
          "reports/experiments.csv (176 runs, 7 tasks) and MLflow (mlruns.db, one experiment per task)."),
@@ -970,8 +962,7 @@ def chapter14():
          "bundle.joblib (model, features, lookup tables) and metadata.json (metrics, data hash, "
          "git SHA, library versions). Folders are immutable; production.json points at one."),
         ("How is a new model promoted?",
-         "Only if at least as good as the champion re-scored on the same test season. Association "
-         "rules have no metric and are always promoted."),
+         "Only if at least as good as the champion re-scored on the same test season."),
         ("How do you roll back?",
          "rollback(task) re-points production.json at the previous version; then /admin/reload."),
         ("What is the data hash?",
@@ -1103,7 +1094,7 @@ def front_matter(part2_headings):
     cover = [Spacer(1, 190), P("CricSense AI", "title"),
              P(f"Viva study guide: {DAYS}", "subtitle"),
              P("Data pipeline · validation · win probability · final score · time series · player "
-               "roles · matchup rules · fantasy XI recommender · experiment tracking · model "
+               "roles · fantasy XI recommender · experiment tracking · model "
                "registry · Prefect orchestration · FastAPI serving · ML testing and DeepChecks · "
                "CI/CD with GitHub Actions", "subtitle"),
              Spacer(1, 70)]

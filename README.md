@@ -3,7 +3,7 @@
 [![ci-cd](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml)
 
 Machine learning for the Pakistan Super League (PSL): live win probability, projected totals,
-player roles, matchup patterns and fantasy team selection. All of it is trained by one automated
+player roles and fantasy team selection. All of it is trained by one automated
 pipeline and served through one API.
 
 Semester project for **CS351 Artificial Intelligence**. Domain: **Entertainment & Media** (sports analytics).
@@ -19,7 +19,6 @@ Trained on 357 matches (83,749 deliveries, 2016â€“2026). Models learn from 2016â
 | Final score | Regression | LightGBM with linear leaves | Test MAE **13.99 runs** (baseline 16.85) |
 | Next-over runs | Time series | LightGBM with lag features | Test MAE **3.56 runs** |
 | Player roles | PCA + clustering | K-Means, 4 batting and 4 bowling roles | Stability (ARI) **0.998** batting, **0.972** bowling |
-| Matchup rules | Association | Apriori | **120 rules** linking roles and phase to outcomes |
 | Fantasy XI | Recommendation | Ridge regression + team rules | **0.706** of possible points captured (recent form 0.677) |
 
 ## Architecture
@@ -57,14 +56,12 @@ python -m pip install --upgrade pip
 pip install -r requirements/dev.txt
 pip install -e .
 
-python -m flows.training_flow --fast     # ingest, validate, train, check, register
+python -m flows.training_flow            # ingest, validate, train, check, register
 uvicorn api.main:app --port 8000         # then open http://127.0.0.1:8000/app/
 ```
 
 On macOS or Linux, create the environment with `python3.11 -m venv .venv` and activate it with
 `source .venv/bin/activate`. The other commands are the same.
-
-`--fast` skips a slow cross-check of the association rules. The full run takes about 3 minutes.
 
 To install the exact versions used in development, add `-c requirements/lock.txt` to the first
 `pip install -r` command.
@@ -77,7 +74,7 @@ database) and a trainer that retrains every Monday at 03:00:
 ```bash
 cp .env.example .env                                   # optional: set ADMIN_TOKEN etc.
 docker compose up -d --build --wait
-docker compose run --rm trainer python -m flows.training_flow --fast   # first training run
+docker compose run --rm trainer python -m flows.training_flow   # first training run
 docker compose ps                                      # all services up, api "healthy"
 ```
 
@@ -101,8 +98,8 @@ build-time comparison in the report.
 
 ## Using the web page
 
-Open `/app/` on the running API to try the models without writing any code. It has five screens:
-live chase, innings projection, fantasy XI, players and matchups. The page is plain HTML, CSS and
+Open `/app/` on the running API to try the models without writing any code. It has four screens:
+live chase, innings projection, fantasy XI and players. The page is plain HTML, CSS and
 JavaScript in `frontend/`, so there is nothing to build or install.
 
 ## Using the API
@@ -120,10 +117,8 @@ Interactive documentation is at `/docs`. The main endpoints are:
 | `GET /players/search` | Find a player by name | Query parameters |
 | `GET /players/roles` | Players in a role | Query parameters |
 | `GET /players/{name}/role` | One player's roles | Path |
-| `GET /matchups/rules` | Role-against-role patterns | Query parameters |
-| `GET /matchups/head-to-head` | Batter against bowler record | Query parameters |
 | `POST /recommend/fantasy-xi` | Best eleven with captain and vice-captain | JSON |
-| `GET /meta` | Venues, teams, squads and batter-bowler pairs for the web page | None |
+| `GET /meta` | Venues, teams and squads for the web page | None |
 | `GET /health`, `GET /models` | Service status and model versions | None |
 | `POST /admin/reload` | Load newly promoted models | `X-Admin-Token` header |
 

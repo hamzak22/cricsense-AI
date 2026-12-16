@@ -208,9 +208,9 @@ def test_register_rescores_champion(tmp_path):
 
 
 def test_register_descriptive_task(tmp_path):
-    result = {"task": "association", "model": None, "model_name": "apriori",
-              "rules": pd.DataFrame({"lift": [1.2]}), "metrics": {"n_rules": 1},
-              "primary_metric": None, "transactions": pd.DataFrame({"a": [1]})}
+    result = {"task": "clustering", "model": None, "model_name": "pca_kmeans",
+              "roles": pd.DataFrame({"a": [1]}), "metrics": {"bat_silhouette": 0.25},
+              "primary_metric": None}
     out = tf.register.fn(result, "h", str(tmp_path))
     assert out["promoted"] and out["metric"] is None
 
@@ -219,7 +219,7 @@ def test_format_summary():
     text = tf.format_summary(
         [{"task": "win_prob", "version": "v1", "promoted": True, "metric": "roc_auc",
           "value": 0.92, "champion_value": 0.91},
-         {"task": "association", "version": "v2", "promoted": True, "metric": None,
+         {"task": "clustering", "version": "v2", "promoted": True, "metric": None,
           "value": None, "champion_value": None}], "abc")
     assert "win_prob: v1 PROMOTED (roc_auc=0.9200 vs champion 0.9100)" in text
-    assert "association: v2 PROMOTED" in text
+    assert "clustering: v2 PROMOTED" in text

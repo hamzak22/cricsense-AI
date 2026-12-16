@@ -73,21 +73,21 @@ def make_preprocessor(num: list[str], cat: list[str], scale: bool = True) -> Col
 
 Experiment logging (`log_experiment`) is defined in Module 5. Until you reach it, a stub that appends a row to a CSV is enough.
 
-### The `train_*` return contract (all six tasks)
+### The `train_*` return contract (all five tasks)
 Every training function returns a dict with the same keys, so the Prefect flow (Module 6) and the registry (Module 5) can treat all tasks the same way:
 
 | Key | Required for | Meaning |
 |---|---|---|
-| `task` | all | `"win_prob"`, `"final_score"`, `"timeseries"`, `"clustering"`, `"association"`, `"recommender"` |
+| `task` | all | `"win_prob"`, `"final_score"`, `"timeseries"`, `"clustering"`, `"recommender"` |
 | `model` | all | Fitted object(s) the API needs |
 | `model_name` | all | Winning experiment, e.g. `"logreg_chase"` |
 | `features` | supervised + recommender | Exact column order the model expects |
 | `metrics` | all | Final (test) metrics dict, stored in `metadata.json` |
 | `primary_metric` | all | `(metric_name, higher_is_better)` or `None` for always-promote |
 | `train_df`, `test_df`, `label` | win_prob, final_score | Used by the DeepChecks gate; **stripped before saving** |
-| anything else | as needed | Lookup tables the API needs (`venues`, `roles`, `rules`, `snapshot`, …) |
+| anything else | as needed | Lookup tables the API needs (`venues`, `roles`, `snapshot`, …) |
 
-`train_score` and `train_timeseries` signatures: `(deliveries, matches)`. `train_clustering(deliveries)`. `train_association(deliveries, roles)`. `train_recommender(deliveries, matches, squads, roles)`.
+`train_score` and `train_timeseries` signatures: `(deliveries, matches)`. `train_clustering(deliveries)`. `train_recommender(deliveries, matches, squads, roles)`.
 
 ---
 

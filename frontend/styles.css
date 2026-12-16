@@ -110,18 +110,9 @@ summary { cursor: pointer; color: var(--blue); padding: 6px 0; }
 .chips button { font: inherit; font-size: 15px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; color: var(--ink); }
 .chips button:hover, .chips button[aria-pressed=true] { border-color: var(--blue); background: var(--blue-soft); }
 .stats { display: grid; grid-template-columns: 1fr auto; margin: 12px 0 0; }
-#h2h .stats { max-width: 480px; }
-#rule-filters .field { flex-basis: 220px; }
 .stats dt, .stats dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
 .stats dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .role { font: 600 24px var(--board-font); margin: 0; }
-
-.rule { border-top: 1px solid var(--line); padding: 14px 0; }
-.rule p { margin: 0 0 8px; max-width: 75ch; }
-.bar { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
-.bar div { display: flex; align-items: center; gap: 8px; }
-.bar i { height: 10px; border-radius: 0 4px 4px 0; background: var(--blue); }
-.bar.base i { background: #9babab; }
 
 footer { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 14px; }
 

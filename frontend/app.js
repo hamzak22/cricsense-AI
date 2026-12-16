@@ -129,7 +129,7 @@ const fill = (select, items, selected) => select.replaceChildren(
     return el("option", { value, selected: value === selected }, label);
   }));
 
-let meta = { venues: [], teams: [], matchup_pairs: {} };
+let meta = { venues: [], teams: [] };
 
 // ------------------------------------------------------------------ live chase
 const chase = { target: 181, score: 120, wickets: 4, balls_bowled: 90 };
@@ -554,64 +554,7 @@ async function loadRoles() {
     Object.keys(r.counts).sort().map((n) => el("option", { value: `${kind}|${n}` }, n)));
   $("#p-role").replaceChildren(group("Batting", "bat", bat), group("Bowling", "bowl", bowl));
   drawRole();
-  for (const [id, r] of [["#r-bat", bat], ["#r-bowl", bowl]]) {
-    fill($(id), [["", "Any"], ...Object.keys(r.counts).sort()]);
-  }
 }
-
-// ------------------------------------------------------------------ matchups
-const updateH2H = live(async () => {
-  const batter = $("#m-batter").value, bowler = $("#m-bowler").value;
-  if (!batter || !bowler) return null;
-  const h = await api(`/matchups/head-to-head?${new URLSearchParams({ batter, bowler })}`);
-  return () => {
-    const outs = h.dismissals ? `${h.bowler} has dismissed ${h.batter} ${h.dismissals === 1 ? "once" : `${h.dismissals} times`}`
-      : `${h.bowler} has never dismissed ${h.batter}`;
-    $("#h2h").replaceChildren(el("p", { style: { marginTop: 0 } }, `${outs} in ${h.balls} balls.`),
-      el("dl", { class: "stats" }, [["Runs scored", h.runs], ["Strike rate", one(h.strike_rate)],
-        ["Dot balls", h.dots], ["Boundaries", h.boundaries]]
-        .filter(([, v]) => v != null).flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))])));
-  };
-}, "#matchups-error", 0);
-function fillBowlers(selected) {
-  fill($("#m-bowler"), meta.matchup_pairs[$("#m-batter").value] ?? [], selected);
-  updateH2H();
-}
-$("#m-batter").addEventListener("change", () => fillBowlers());
-$("#m-bowler").addEventListener("change", updateH2H);
-
-const OUTCOME = { wicket: "a wicket", six: "a six", four: "a four", dot: "a dot ball",
-  runs_1_3: "1 to 3 runs", extra: "an extra" };
-const PHASE = { powerplay: "in the powerplay", middle: "in the middle overs", death: "in the death overs" };
-const an = (role) => `${/^[AEIOU]/.test(role) ? "an" : "a"} ${role}${role === "Middle Order" ? " batter" : ""}`;
-
-function ruleSentence(r) {
-  const c = Object.fromEntries(r.antecedents.map((a) => a.split("=")));
-  const who = c.bat_role && c.bowl_role ? `${an(c.bat_role)} faces ${an(c.bowl_role)}`
-    : c.bat_role ? `${an(c.bat_role)} is at the crease` : c.bowl_role ? `${an(c.bowl_role)} is bowling` : "";
-  const when = PHASE[c.phase] ?? "";
-  const lead = who ? `When ${who}${when && ` ${when}`}` : when.replace(/^i/, "I");
-  const outcome = OUTCOME[r.consequents[0].split("=")[1]];
-  return `${lead}, ${outcome} is ${r.lift.toFixed(2)} times as likely as usual.`;
-}
-
-const updateRules = live(async () => {
-  const q = new URLSearchParams({ limit: 8 });
-  for (const [k, id] of [["outcome", "#r-outcome"], ["phase", "#r-phase"], ["bat_role", "#r-bat"], ["bowl_role", "#r-bowl"]]) {
-    if ($(id).value) q.set(k, $(id).value);
-  }
-  const { rules } = await api(`/matchups/rules?${q}`);
-  return () => {
-    const top = Math.max(...rules.map((r) => Math.max(r.confidence, r.confidence / r.lift)));
-    const bar = (label, v, cls = "") => el("div", { class: `bar ${cls}` }, el("span", {}, label),
-      el("div", {}, el("i", { style: { width: `${v / top * 80}%` } }), el("span", {}, pct(v, 1))));
-    $("#rules").replaceChildren(...(rules.length ? rules.map((r) => el("div", { class: "rule" },
-      el("p", {}, ruleSentence(r)), bar("This situation", r.confidence),
-      bar("All balls", r.confidence / r.lift, "base")))
-      : [el("p", {}, "No strong pattern for this combination. Set one of the filters to Any.")]));
-  };
-}, "#matchups-error", 0);
-$("#rule-filters").addEventListener("change", updateRules);
 
 // ------------------------------------------------------------------ models footer
 const MODEL_INFO = {
@@ -620,7 +563,6 @@ const MODEL_INFO = {
   timeseries: ["Over by over forecast", (m) => `Off by ${m.mae.toFixed(1)} runs an over on average`],
   recommender: ["Fantasy XI", (m) => `Captures ${pct(m.points_captured)} of the points available to the best XI`],
   clustering: ["Player roles", (m) => `Silhouette ${m.bat_silhouette.toFixed(2)} batting, ${m.bowl_silhouette.toFixed(2)} bowling`],
-  association: ["Matchup patterns", (m) => `${m.n_rules} patterns found`],
 };
 async function loadModels() {
   const models = await api("/models");
@@ -664,10 +606,6 @@ async function start() {
   } else {
     showError("#fantasy-error", new Error("The fantasy model isn’t loaded, so no squads are available."));
   }
-  const batters = Object.keys(meta.matchup_pairs).sort();
-  fill($("#m-batter"), batters, "Babar Azam");
-  fillBowlers("Hasan Ali");
-  updateRules();
   const results = await Promise.allSettled([loadRoles(), loadModels()]);
   if (results[0].status === "rejected") showError("#players-error", results[0].reason);
   if (byRole.bat) showPlayer("Babar Azam");

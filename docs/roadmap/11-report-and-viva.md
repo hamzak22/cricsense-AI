@@ -11,7 +11,7 @@ Target length: 15–25 pages including figures. Every section below is **mandato
 
 | § | Section | Content | Source in your project |
 |---|---|---|---|
-| 1 | **Introduction & problem statement** | State the domain ("**Entertainment & Media**: sports analytics for the Pakistan Super League"). Who benefits: broadcasters (live win probability), team analysts (roles, matchups), fantasy players (XI picks). Objectives. Dataset: Cricsheet, 357 matches, 2016–2026, ODC-By licence (attribute Cricsheet). | README, Module 1 |
+| 1 | **Introduction & problem statement** | State the domain ("**Entertainment & Media**: sports analytics for the Pakistan Super League"). Who benefits: broadcasters (live win probability), team analysts (player roles), fantasy players (XI picks). Objectives. Dataset: Cricsheet, 357 matches, 2016–2026, ODC-By licence (attribute Cricsheet). | README, Module 1 |
 | 2 | Dataset & data quality | Format, grain, the 3 tables, EDA figures, the data-quality table (12 issues with actions) | `reports/data_quality.csv`, EDA notebook |
 | 3 | **Complete methodology flow diagram** | Raw JSON → features → 6 tasks → evaluation → serving (diagram A below) | §2 below |
 | 4 | **ML experiments & comparison** | Per task: framing, features, baseline vs improved table, best model, figures | `reports/experiments.csv`, Modules 2–4 |
@@ -49,10 +49,9 @@ flowchart TD
     F2 --> M2[Regression<br/>Heuristic → LightGBM]
     F3 --> M3[Time series<br/>Naive → ARIMA → LightGBM]
     F4 --> M4[PCA → K-Means roles]
-    M4 --> M5[Association rules<br/>role × phase → outcome]
     M4 --> M6[Recommender<br/>points model + constrained XI]
     F5 --> M6
-    M1 & M2 & M3 & M4 & M5 & M6 --> E[Evaluate on time split<br/>train ≤2024 · valid 2025 · test 2026]
+    M1 & M2 & M3 & M4 & M6 --> E[Evaluate on time split<br/>train ≤2024 · valid 2025 · test 2026]
     E --> G{DeepChecks gate<br/>+ ML tests}
     G -- fail --> STOP
     G -- pass --> R[Version + champion/challenger]
@@ -82,7 +81,7 @@ flowchart LR
 - [ ] GitHub Actions: green run graph, a blocked PR, a manual dispatch run
 - [ ] `docker compose ps` with all services healthy; `docker images` sizes
 - [ ] Render dashboard + the live `/docs` URL
-- [ ] Figures: win-prob worm, calibration curve, MAE-by-over, PCA biplot, elbow/silhouette, top rules table, "our XI vs best XI"
+- [ ] Figures: win-prob worm, calibration curve, MAE-by-over, PCA biplot, elbow/silhouette, "our XI vs best XI"
 
 ---
 
@@ -125,7 +124,7 @@ Write each as **claim → evidence (your number or figure) → explanation**.
 The repo `README.md` should contain, in order:
 1. Title, one-line pitch, domain, CI badge (`![ci-cd](https://github.com/<user>/cricket-intel/actions/workflows/ci-cd.yml/badge.svg)`), live API link
 2. Architecture diagram
-3. The six ML tasks with their best metric each (one table)
+3. The five ML tasks with their best metric each (one table)
 4. Quick start: `docker compose up -d --build` → URLs
 5. Local development: venv, `pip install -r requirements/dev.txt`, `pip install -e .`, `python -m flows.training_flow`, `uvicorn api.main:app`
 6. Running tests (the three pytest commands)
@@ -137,11 +136,11 @@ The repo `README.md` should contain, in order:
 ## 6. Viva preparation
 
 ### 6.1 The 60-second pitch (memorise it)
-> "I built Cricket Match Intelligence, an end-to-end MLOps system in the Entertainment & Media domain using ten seasons of PSL ball-by-ball data from Cricsheet. One Prefect pipeline ingests and validates 84,000 deliveries and trains six models: a live win-probability classifier, a final-score regressor, a run-rate forecaster, PCA plus K-Means player roles, association rules for role matchups, and a fantasy XI recommender. Every model is compared against a baseline on a time-based split, tested with behavioural tests and gated by DeepChecks before it is versioned. A FastAPI service in a slim Docker image serves them, and GitHub Actions lints, tests, validates, retrains, builds, smoke-tests and deploys on every push and every week. Failures are retried, blocked and reported to Discord."
+> "I built Cricket Match Intelligence, an end-to-end MLOps system in the Entertainment & Media domain using ten seasons of PSL ball-by-ball data from Cricsheet. One Prefect pipeline ingests and validates 84,000 deliveries and trains five models: a live win-probability classifier, a final-score regressor, a run-rate forecaster, PCA plus K-Means player roles and a fantasy XI recommender. Every model is compared against a baseline on a time-based split, tested with behavioural tests and gated by DeepChecks before it is versioned. A FastAPI service in a slim Docker image serves them, and GitHub Actions lints, tests, validates, retrains, builds, smoke-tests and deploys on every push and every week. Failures are retried, blocked and reported to Discord."
 
 ### 6.2 Live demo script (about 8 minutes, rehearse twice)
 1. **Repo tour** (1 min): structure, `src/` vs thin layers, green CI badge.
-2. **Swagger** (3 min): win probability via JSON → same via query params → upload `1075987.json` and read the per-over curve → player role → death-overs rules → fantasy XI.
+2. **Swagger** (3 min): win probability via JSON → same via query params → upload `1075987.json` and read the per-over curve → player role → fantasy XI.
 3. **Prefect UI** (1.5 min): latest flow graph, a retried run, a failed run and its Discord alert.
 4. **GitHub Actions** (1.5 min): job graph, the blocked PR, the artifact → image → deploy chain; open the live Render URL.
 5. **DeepChecks drift report** (1 min): 2026 scoring inflation.
@@ -158,7 +157,7 @@ Backup plan: if the internet or Render is down, run `docker compose up` locally 
 | Scoring inflation | 1st-innings average 147 (2016) → 191 (2023) |
 | Median balls per batter–bowler pair | 5 (only 288 pairs ≥ 30 balls) |
 | Split | train ≤ 2024 · valid 2025 · test 2026 |
-| Your best metrics | fill in: WP AUC, FS MAE, TS MAE, silhouette, top-rule lift, NDCG@11 / points captured |
+| Your best metrics | fill in: WP AUC, FS MAE, TS MAE, silhouette, NDCG@11 / points captured |
 | Image size naive → optimised | fill in |
 | CI duration cold → warm | fill in |
 
@@ -168,7 +167,7 @@ Each module file ends with module-specific questions. These span the whole syste
 1. **What is MLOps?** Applying DevOps practices (automation, testing, versioning, monitoring) to ML, where data and models change as well as code.
 2. **Walk me through what happens when you push a commit.** Lint → unit tests and data validation in parallel → Prefect training with the DeepChecks gate → ML tests on the trained artifact → Docker build, smoke test, push → Render deploy → live smoke test → Discord summary.
 3. **Where could data leakage enter your system, and how did you stop it?** Random splits of ball-level rows (I use a season split instead), future form in recommender features (`shift(1)`, plus a tamper test), and leaky features generally (the DeepChecks PPS check).
-4. **Why six models instead of one?** The brief requires several ML task types, and in cricket they answer different questions for different users. They share one data pipeline, which is the real-world pattern.
+4. **Why five models instead of one?** The brief requires several ML task types, and in cricket they answer different questions for different users. They share one data pipeline, which is the real-world pattern.
 5. **Which component would fail first under real traffic?** The free-tier single instance (512 MB, cold starts). Fix with more workers or replicas behind a load balancer. The service is stateless, so it scales horizontally.
 6. **What would you monitor in production?** Latency and error rate (ops), input distributions against training (drift), prediction distributions, and once results are known, live accuracy and calibration.
 7. **How is your system reproducible?** Pinned dependencies, fixed seeds, data fingerprint and git SHA in each model's metadata, an immutable image tag per commit.
@@ -186,7 +185,6 @@ Each module file ends with module-specific questions. These span the whole syste
 - [ ] Stationarity, ADF, ACF/PACF, ARIMA, walk-forward, recursive forecasting
 - [ ] PCA (standardisation, explained variance, loadings)
 - [ ] K-Means, choosing k, label switching; GMM/hierarchical alternatives
-- [ ] Support, confidence, lift; Apriori vs FP-Growth
 - [ ] Recommender types, cold start, learning to rank
 - [ ] Experiment tracking, registry, champion/challenger, rollback
 - [ ] Prefect flows/tasks/states, retries, transient vs deterministic failures, hooks

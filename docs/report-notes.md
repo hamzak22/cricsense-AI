@@ -190,7 +190,7 @@ Metrics, same 2026 test season (both trained on 2016–2025):
 ## ★ Highlight 3: player roles that didn't depend on luck (clustering)
 
 **Report sections:** §4 ML experiments (unsupervised), §7 Testing & ML validation, §11 Observations.
-**Notebook:** `notebooks/05_player_roles_and_matchups.ipynb` §4. **Figures:** 20, 22.
+**Notebook:** `notebooks/05_player_roles.ipynb` §4. **Figures:** 20, 22.
 
 Two flaws were found by checking the clusters against cricket knowledge and by a test, not by the metrics.
 
@@ -221,7 +221,7 @@ Final stability: batting **0.998**, bowling **0.972**.
 
 - **A silhouette score says nothing about whether the names are right or the partition is reproducible.** Both flaws left
   silhouette almost unchanged (≈ 0.25–0.27).
-- **Roles feed two other models** (association rules, fantasy recommender) and the API. An unstable partition would have
+- **Roles feed the fantasy recommender** and the API. An unstable partition would have
   made every downstream result depend on the order the data was loaded in.
 - **Unsupervised models need their own tests**: stability under perturbation, centroid sanity and known examples
   replace the held-out score that supervised models have.
@@ -257,44 +257,9 @@ Final stability: batting **0.998**, bowling **0.972**.
 - **Finding:** no separate "Death Specialist" cluster exists. In the PSL, the death overs go to the same new-ball quicks. The top order splits by **tempo** (Openers vs Anchors), not by phase.
 - **Limitation:** at k = 4 a finisher and a tail-ender who bats at 9 land in the same cluster. Roles use all seasons (descriptive), so the recommender must not treat them as pre-match information without saying so (§12).
 
----
-
-## Association rules
-
-**Sections:** §4, §11. **Figures:** 24, 25. **Tables:** `reports/top_matchup_rules.csv`.
-
-### Setup
-- 81,123 balls faced (wides excluded), one basket each: `{phase, bat_role, bowl_role, outcome}`. Players below 120 balls are `Unclassified`: their balls stay in (supports are shares of all balls), but rules about them are dropped (a sample-size bucket, not a role).
-- min support 0.003 (≈ 240 balls), min lift 1.05, only context → outcome rules: **120 rules**.
-
-### Apriori beat FP-Growth by ~500× (AR1 vs AR2)
-- Identical 462 itemsets. Apriori **0.13 s**, mlxtend FP-Growth **≈ 70 s**.
-- **Why (opposite of the textbook):** FP-Growth wins with many items and long baskets, where Apriori generates huge candidate sets and rescans the data. Here there are 19 items and every basket has exactly 4, so Apriori has few candidates and counts each with one vectorised NumPy operation, while mlxtend's FP-Growth builds its tree in pure Python over 81k balls. **Apriori is kept**; FP-Growth runs once per training as a cross-check.
-- Apriori's default mode ran out of memory (it materialises balls × candidates × items); `low_memory=True` fixes it.
-
-### Support sweep (AR3, figure 24)
-| min support | 0.001 | 0.003 | 0.01 | 0.03 |
-|---|---|---|---|---|
-| itemsets | 665 | 462 | 247 | 114 |
-| rules | 170 | 120 | 61 | 27 |
-
-### Player level gives nothing (AR4): the evidence for roles
-- Same thresholds on named batters/bowlers: **0 rules about a batter–bowler pair**. Median pair = 5 balls, most-played pair (Babar vs Hasan Ali) = 123 balls, but 0.003 support needs ≈ 240.
-
-### Plain lift is dominated by the phase → `lift_vs_phase`
-- `{phase=death} → six` alone has lift 1.57, so death-overs matchup rules with lift ≈ 1.7 add only ≈ 1.1× beyond the phase.
-- Added **`lift_vs_phase`** = confidence ÷ P(outcome | same phase). It ranks matchups by what the roles add, and it is the API's default ranking.
-- Top matchups by `lift_vs_phase`:
-  - Lower-order Finisher vs Middle-overs Controller, middle overs → **dot: 41.5% (1.55× the middle-overs rate)**. "If their finisher comes in early, bring on the spinner."
-  - Lower-order Finisher vs Strike Pacer → six 1.47×, **and** wicket 1.46×: high risk, high reward.
-  - Opener vs Strike Pacer → four 1.37×; Anchor vs Strike Pacer → dot 1.27×.
-- Death-overs wickets (figure 25): Openers and Anchors facing Strike Pacers at the death lose wickets *less* often (0.76×, 586–1,123 balls per cell). A plausible reading (not tested): set top-order batters still in at the death are the ones in form.
-- **Association ≠ causation:** finishers batting in the middle overs usually arrive because wickets fell, which may be why they block.
-
 ### Deviations from the roadmap (state them in the report)
 - Naming: z-scores + Hungarian assignment instead of greedy ranks; archetype names changed to fit the PSL clusters (no Death Specialist; Opener vs Anchor).
 - K-Means `n_init = 500` (roadmap 20) + logged stability; test thresholds are checked against the final partition.
-- Rules mined with Apriori (FP-Growth as a check); `Unclassified` rules dropped; `lift_vs_phase` added; `filter_rules(..., sort_by=)` for the API.
 - k searched over 2–8 (roadmap 3–8) for the plots; the choice is still inside 4–6.
 
 ---
@@ -366,8 +331,8 @@ No test match failed the XI rules.
 - **Registry:** `models/<task>/v<UTC timestamp>/{bundle.joblib, metadata.json}` + `production.json`. Metadata = metrics,
   data hash, git SHA, library versions, features. Bundles are 26–201 KB because training DataFrames are stripped
   (`TRANSIENT_KEYS`).
-- **Pipeline:** `python -m flows.training_flow` = ingest → validate → persist → 6 trainings (4 concurrent) → DeepChecks gate
-  (placeholder until Day 9) → register → Discord. Full run **3 min 10 s**; `--fast` skips the FP-Growth cross-check.
+- **Pipeline:** `python -m flows.training_flow` = ingest → validate → persist → 5 trainings (4 concurrent) → DeepChecks gate
+  (placeholder until Day 9) → register → Discord. Full run **3 min 10 s**.
 
 ### Champion/challenger done fairly (the roadmap's "honest caveat", implemented)
 Before promoting, `register` **re-scores the current champion on the challenger's test set** and compares the two on the

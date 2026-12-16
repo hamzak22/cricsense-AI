@@ -6,7 +6,7 @@
       -> train_win_prob  ┐
          train_score     ├ concurrent (.submit)
          train_timeseries┘
-         train_clustering -> train_association, train_recommender   (need the roles)
+         train_clustering -> train_recommender   (needs the roles)
       -> deepchecks_gate                  blocking quality gate (integrity, leakage,
                                           performance, overfit); drift only warns ⚠️
       -> register                         new immutable version + champion/challenger
@@ -17,7 +17,6 @@ the last good models.
 
 Run it:
     python -m flows.training_flow                  one run (temporary local Prefect API)
-    python -m flows.training_flow --fast           skip the slow FP-Growth cross-check
     python -m flows.training_flow --serve          deployment 'weekly-retrain', cron Mon 03:00
 
 Reliability demos (see docs/roadmap/06-prefect-orchestration.md §2.5):
@@ -42,7 +41,6 @@ from cricket.evaluation.deepchecks_suite import SUMMARY_CSV, format_drift_warnin
 from cricket.evaluation.metrics import classification_metrics, regression_metrics
 from cricket.ingest.parser import build_tables, data_fingerprint, save_tables
 from cricket.models.registry import load_production, promote_if_better, save_bundle
-from cricket.models.train_association import train_association
 from cricket.models.train_clustering import train_clustering
 from cricket.models.train_recommender import evaluate as evaluate_recommender
 from cricket.models.train_recommender import train_recommender
@@ -150,11 +148,6 @@ def train_clustering_task(d):
 
 
 @task(retries=1, retry_delay_seconds=5, timeout_seconds=TRAIN_TIMEOUT, **TASK_DEFAULTS)
-def train_association_task(d, roles, compare_fpgrowth: bool = True):
-    return train_association(d, roles, compare_fpgrowth=compare_fpgrowth)
-
-
-@task(retries=1, retry_delay_seconds=5, timeout_seconds=TRAIN_TIMEOUT, **TASK_DEFAULTS)
 def train_recommender_task(d, m, s, roles):
     return train_recommender(d, m, s, roles)
 
@@ -179,7 +172,7 @@ def deepchecks_gate(results: list[dict]) -> dict:
 # ---------------------------------------------------------------- registration
 # Result keys used only during training (data, reports): never shipped in a bundle.
 TRANSIENT_KEYS = {"task", "metrics", "primary_metric", "train_df", "test_df", "label",
-                  "experiments", "examples", "transactions", "fantasy_points"}
+                  "experiments", "examples", "fantasy_points"}
 
 
 def _champion_scorers():
@@ -259,8 +252,8 @@ def format_summary(summary: list[dict], data_hash: str) -> str:
       on_completion=[on_flow_success], on_failure=[on_flow_failure],
       on_crashed=[on_flow_failure])
 def training_pipeline(raw_dir: str = str(RAW_DIR), models_dir: str = str(MODELS_DIR),
-                      processed_dir: str = str(PROCESSED_DIR), run_deepchecks: bool = True,
-                      compare_fpgrowth: bool = True) -> list[dict]:
+                      processed_dir: str = str(PROCESSED_DIR), run_deepchecks: bool = True
+                      ) -> list[dict]:
     logger = get_run_logger()
     m, d, s, data_hash = ingest(raw_dir)
     validate(m, d, s)
@@ -270,10 +263,9 @@ def training_pipeline(raw_dir: str = str(RAW_DIR), models_dir: str = str(MODELS_
     wp = train_win_prob_task.submit(d, m)
     fs = train_score_task.submit(d, m)
     ts = train_timeseries_task.submit(d, m)
-    cl = train_clustering_task(d)                  # roles feed the next two tasks
-    ar = train_association_task.submit(d, cl["roles"], compare_fpgrowth)
+    cl = train_clustering_task(d)                  # roles feed the recommender
     rs = train_recommender_task.submit(d, m, s, cl["roles"])
-    results = [wp.result(), fs.result(), ts.result(), cl, ar.result(), rs.result()]
+    results = [wp.result(), fs.result(), ts.result(), cl, rs.result()]
 
     if run_deepchecks:
         deepchecks_gate(results)
@@ -304,4 +296,4 @@ if __name__ == "__main__":
         training_pipeline.serve(name="weekly-retrain", cron="0 3 * * 1",
                                 tags=["cricket", "training"])
     else:
-        training_pipeline(compare_fpgrowth="--fast" not in sys.argv)
+        training_pipeline()

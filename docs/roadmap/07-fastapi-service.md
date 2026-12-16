@@ -19,8 +19,6 @@
 | GET | `/players/search?q=babar` | Query | Fuzzy name lookup |
 | GET | `/players/{name}/role` | Path param | Clustering result + PCA coordinates |
 | GET | `/players/roles?kind=bat&role=Finisher` | Query | Players in a cluster |
-| GET | `/matchups/rules?phase=death&outcome=wicket&limit=10` | Query | Association rules |
-| GET | `/matchups/head-to-head?batter=...&bowler=...` | Query | Raw pair statistics (≥ 20 balls) |
 | POST | `/recommend/fantasy-xi` | JSON body | Recommender |
 | POST | `/upload/match` | **File upload** (Cricsheet JSON) | Parses a match and returns the ball-by-ball win-probability curve |
 | POST | `/upload/score-batch` | **File upload** (CSV) | Batch final-score predictions |
@@ -45,7 +43,7 @@ from cricket.logging_utils import get_logger
 from cricket.models.registry import load_production
 
 log = get_logger("api")
-TASKS = ["win_prob", "final_score", "timeseries", "clustering", "association", "recommender"]
+TASKS = ["win_prob", "final_score", "timeseries", "clustering", "recommender"]
 PRED_LOG = Path("logs/predictions.jsonl")
 
 class ModelStore:
@@ -146,7 +144,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 from api.deps import ModelStore, get_store, log
-from api.routers import matchups, players, predict, recommend, upload
+from api.routers import players, predict, recommend, upload
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -160,7 +158,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Cricket Match Intelligence API",
     description="PSL ball-by-ball ML: win probability, score projection, run-rate forecasting, "
-                "player roles, matchup rules and fantasy XI recommendations.",
+                "player roles and fantasy XI recommendations.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -177,7 +175,7 @@ async def request_logging(request: Request, call_next):
     response.headers["X-Process-Time-ms"] = f"{ms:.1f}"
     return response
 
-for r in (predict.router, players.router, matchups.router, recommend.router, upload.router):
+for r in (predict.router, players.router, recommend.router, upload.router):
     app.include_router(r)
 
 @app.get("/health", tags=["ops"])
@@ -364,8 +362,6 @@ def players_in_role(kind: str = Query("bat", pattern="^(bat|bowl)$"), role: str 
     return df[["name", col]].to_dict("records")
 ```
 
-`api/routers/matchups.py`: filter `bundle["rules"]` with `phase=` and `outcome=` (check membership in the antecedents/consequents lists) and return the top `limit` by lift. `head-to-head` looks up `bundle["head_to_head"]` by names and returns 404 with "insufficient sample (< 20 balls)" when the pair is missing.
-
 `api/routers/recommend.py`: validate that the 22 names are unique, then call `recommend(...)` from Module 4 and return the XI with captain/VC flags and predicted points. Convert `ValueError` to 422.
 
 ### 2.7 Run and try it
@@ -482,10 +478,9 @@ def test_upload_valid_match(client):
 
 ### 3.2 Integration tests with real models: `tests/api/test_integration.py` (`@pytest.mark.integration`)
 Use the real `TestClient(app)` (no overrides) after training:
-- `/models` lists all 6 tasks
+- `/models` lists all 5 tasks
 - `/players/search?q=...` finds a known player; `/players/{name}/role` returns a role
 - `/recommend/fantasy-xi` with the real XIs of a 2026 match → 11 players, exactly one captain and one VC, ≤ 7 per team
-- `/matchups/rules?phase=death` → every rule contains `phase=death` in its antecedents
 
 ---
 

@@ -71,16 +71,6 @@ class FakeStore:
                                                     "role": ["Strike"], "pc1": [0.2],
                                                     "pc2": [0.1]})},
                 }},
-            "association": {
-                "rules": pd.DataFrame({
-                    "antecedents": [["phase=death", "bat_role=Finisher"], ["phase=powerplay"]],
-                    "consequents": [["outcome=six"], ["outcome=four"]],
-                    "support": [0.01, 0.02], "confidence": [0.1, 0.2], "lift": [1.5, 1.2],
-                    "lift_vs_phase": [1.1, 1.0]}),
-                "head_to_head": pd.DataFrame({"batter": ["Babar Azam"],
-                                              "bowler": ["Shaheen Afridi"], "balls": [30],
-                                              "runs": [40], "dismissals": [1],
-                                              "strike_rate": [133.3]})},
             "recommender": _recommender_bundle(),
         }
         self.meta = {k: {"version": "test"} for k in self.bundles}
@@ -125,7 +115,6 @@ def test_meta_feeds_the_dropdowns(client):
     assert [t["name"] for t in m["teams"]] == ["Karachi Kings", "Lahore Qalandars"]
     assert m["teams"][1]["squad"][0] == "Lah Player 0"        # most recently seen first
     assert m["teams"][1]["season"] == 2026
-    assert m["matchup_pairs"] == {"Babar Azam": ["Shaheen Afridi"]}
 
 
 def test_meta_survives_missing_models(client):
@@ -137,7 +126,7 @@ def test_meta_survives_missing_models(client):
     finally:
         app.dependency_overrides[get_store] = FakeStore
     assert r.status_code == 200
-    assert r.json() == {"venues": [], "teams": [], "matchup_pairs": {}}
+    assert r.json() == {"venues": [], "teams": []}
 
 
 def test_web_page_is_served(client):
@@ -152,8 +141,8 @@ def test_openapi_available(client):
     for p in ("/predict/win-probability", "/predict/win-probability/quick",
               "/predict/final-score", "/predict/next-overs", "/upload/match",
               "/upload/score-batch", "/players/search", "/players/{name}/role",
-              "/players/roles", "/matchups/rules", "/matchups/head-to-head",
-              "/recommend/fantasy-xi", "/health", "/models", "/meta", "/admin/reload"):
+              "/players/roles", "/recommend/fantasy-xi", "/health", "/models", "/meta",
+              "/admin/reload"):
         assert p in paths, p
 
 
@@ -321,7 +310,7 @@ def test_score_batch_missing_column(client):
     assert r.status_code == 422 and "venue" in r.json()["detail"]
 
 
-# ---------------------------------------------------------------- players / matchups
+# ---------------------------------------------------------------- players
 def test_player_search(client):
     assert client.get("/players/search", params={"q": "babar"}).json() == ["Babar Azam"]
 
@@ -343,26 +332,6 @@ def test_player_role_404(client):
 def test_players_in_role(client):
     body = client.get("/players/roles", params={"kind": "bowl", "role": "strike"}).json()
     assert body["players"] == [{"name": "Shaheen Afridi", "role": "Strike"}]
-
-
-def test_rules_filter(client):
-    body = client.get("/matchups/rules", params={"phase": "death"}).json()
-    assert body["n"] == 1 and "phase=death" in body["rules"][0]["antecedents"]
-
-
-def test_rules_bad_phase_422(client):
-    assert client.get("/matchups/rules", params={"phase": "lunch"}).status_code == 422
-
-
-def test_head_to_head(client):
-    r = client.get("/matchups/head-to-head", params={"batter": "babar azam",
-                                                      "bowler": "Shaheen Afridi"})
-    assert r.status_code == 200 and r.json()["balls"] == 30
-
-
-def test_head_to_head_404(client):
-    r = client.get("/matchups/head-to-head", params={"batter": "A B", "bowler": "C D"})
-    assert r.status_code == 404
 
 
 # ---------------------------------------------------------------- recommender
