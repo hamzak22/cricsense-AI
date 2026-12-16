@@ -2,6 +2,8 @@
 
 [![ci-cd](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/hamzak22/cricsense-AI/actions/workflows/ci-cd.yml)
 
+https://cricsense-ai-e1hl.onrender.com/
+
 Machine learning for the Pakistan Super League (PSL): live win probability, projected totals,
 player roles and fantasy team selection. All of it is trained by one automated
 pipeline and served through one API.
