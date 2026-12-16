@@ -2,7 +2,7 @@
 
     python scripts/smoke_test.py http://localhost:8000
 
-Waits for /health (container start-up or a free-tier cold start), checks that all six
+Waits for /health (container start-up or a free-tier cold start), checks that all five
 production models are loaded, and makes one real prediction. Exits non-zero on failure.
 """
 
@@ -11,7 +11,7 @@ import time
 
 import httpx
 
-EXPECTED_MODELS = 6
+EXPECTED_MODELS = 5
 
 
 def main(base: str) -> None:

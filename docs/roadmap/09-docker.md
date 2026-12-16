@@ -237,7 +237,7 @@ Measure build time in PowerShell with `Measure-Command { docker build --no-cache
 | Test | How | Expected |
 |---|---|---|
 | Image builds | `docker build -f docker/Dockerfile.api .` | Exit 0 |
-| Container smoke | Run the container, then `python scripts/smoke_test.py http://localhost:8000` | `/health` 200 with 6 models loaded; one prediction 200 |
+| Container smoke | Run the container, then `python scripts/smoke_test.py http://localhost:8000` | `/health` 200 with 5 models loaded; one prediction 200 |
 | Healthcheck | `docker inspect --format '{{.State.Health.Status}}' <id>` after ~30 s | `healthy` |
 | Non-root | `docker exec <id> whoami` | `appuser` |
 | Size budget | CI step: fail if the image > 1 GB | Passes |

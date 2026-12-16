@@ -90,7 +90,7 @@ The API image on its own (trained models are copied in, so train first):
 ```bash
 docker build -f docker/Dockerfile.api -t cricket-api:local .
 docker run --rm -p 8000:8000 cricket-api:local
-python scripts/smoke_test.py http://localhost:8000      # health, 6 models, one prediction
+python scripts/smoke_test.py http://localhost:8000      # health, 5 models, one prediction
 ```
 
 `docker/Dockerfile.naive` is a deliberately unoptimised image, kept only for the size and
