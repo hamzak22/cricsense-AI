@@ -31,9 +31,10 @@ import pandas as pd
 from mlxtend.frequent_patterns import apriori, association_rules, fpgrowth
 
 from cricket.evaluation.tracking import log_experiment
-from cricket.features.matchups import (
+from cricket.features.matchups import (  # noqa: F401  filter_rules re-exported
     UNCLASSIFIED,
     build_transactions,
+    filter_rules,
     head_to_head,
     player_transactions,
     to_onehot,
@@ -199,22 +200,6 @@ def train_association(deliveries: pd.DataFrame, roles: pd.DataFrame,
         "player_level": players,
         "transactions": transactions,   # for the oracle test and the notebook (not saved)
     }
-
-
-def filter_rules(rules: pd.DataFrame, phase: str | None = None, bat_role: str | None = None,
-                 bowl_role: str | None = None, outcome: str | None = None,
-                 limit: int | None = 10, sort_by: str = "lift") -> pd.DataFrame:
-    """Rules whose context contains every given item (the API's /matchups/rules query).
-
-    sort_by="lift_vs_phase" ranks by what the roles add beyond the phase."""
-    keep = pd.Series(True, index=rules.index)
-    for group, value in (("phase", phase), ("bat_role", bat_role), ("bowl_role", bowl_role)):
-        if value is not None:
-            keep &= rules.antecedents.apply(lambda a, it=f"{group}={value}": it in a)
-    if outcome is not None:
-        keep &= rules.consequents.apply(lambda c, it=f"outcome={outcome}": it in c)
-    out = rules[keep].sort_values([sort_by, "support"], ascending=False)
-    return out.head(limit) if limit else out
 
 
 def main() -> None:

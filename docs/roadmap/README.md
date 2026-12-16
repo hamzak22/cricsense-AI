@@ -35,7 +35,7 @@ One system that turns raw ball-by-ball JSON into six ML capabilities, served thr
 
 | ML task (brief) | Your feature | Model (baseline → improved) |
 |---|---|---|
-| Classification | Live win probability for the chasing team | Logistic Regression → LightGBM |
+| Classification | Live win probability for the chasing team | Logistic Regression (core → engineered chase features) |
 | Regression | Projected 1st-innings final score | Run-rate heuristic → Linear Reg → LightGBM |
 | Time series | Next-over runs and projected run-rate curve; season scoring trend | Naive / moving average → ARIMA → LightGBM with lags |
 | Dimensionality reduction | PCA on player statistic vectors | PCA (keep 90% variance) |
@@ -323,7 +323,7 @@ Commit the raw JSON (30 MB across 357 small files is fine for Git), so CI can ac
 |---|---|---|---|
 | Fri 4 Dec | 1 | Setup, repo skeleton, parser, cleaning, parquet output | 0, 1 |
 | Sat 5 Dec | 2 | pandera validation, parser unit tests, EDA notebook (figures for the report) | 1, 8 |
-| Sun 6 Dec | 3 | Win probability: features, baseline + LightGBM, experiments | 2 |
+| Sun 6 Dec | 3 | Win probability: features, logistic-regression experiments | 2 |
 | Mon 7 Dec | 4 | Final score regression + time series | 2 |
 | Tue 8 Dec | 5 | Player aggregates, PCA, clustering, cluster naming; association rules | 3 |
 | Wed 9 Dec | 6 | Fantasy points, recommender model, XI selection | 4 |

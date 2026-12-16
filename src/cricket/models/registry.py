@@ -6,7 +6,7 @@
         │   ├── bundle.joblib     model + feature list + lookup tables needed at serving time
         │   └── metadata.json     metrics, data hash, git sha, library versions, created_at
         ├── v20261214-030000/ ...
-        └── production.json       {"version": ..., "metric": "roc_auc", "metric_value": 0.92}
+        └── production.json       {"version": ..., "metric": "log_loss", "metric_value": 0.374}
 
 Rules:
   * A version folder is written once and never modified (immutable). Re-training

@@ -68,3 +68,21 @@ def head_to_head(d: pd.DataFrame, min_balls: int = H2H_MIN_BALLS) -> pd.DataFram
         boundaries=("boundary", "sum")).reset_index()
     h["strike_rate"] = 100 * h.runs / h.balls
     return h[h.balls >= min_balls].sort_values("balls", ascending=False).reset_index(drop=True)
+
+
+# Query helper used at serving time (/matchups/rules). Lives here, not in
+# models/train_association.py, so the API doesn't import mlxtend (training-only).
+def filter_rules(rules: pd.DataFrame, phase: str | None = None, bat_role: str | None = None,
+                 bowl_role: str | None = None, outcome: str | None = None,
+                 limit: int | None = 10, sort_by: str = "lift") -> pd.DataFrame:
+    """Rules whose context contains every given item (the API's /matchups/rules query).
+
+    sort_by="lift_vs_phase" ranks by what the roles add beyond the phase."""
+    keep = pd.Series(True, index=rules.index)
+    for group, value in (("phase", phase), ("bat_role", bat_role), ("bowl_role", bowl_role)):
+        if value is not None:
+            keep &= rules.antecedents.apply(lambda a, it=f"{group}={value}": it in a)
+    if outcome is not None:
+        keep &= rules.consequents.apply(lambda c, it=f"outcome={outcome}": it in c)
+    out = rules[keep].sort_values([sort_by, "support"], ascending=False)
+    return out.head(limit) if limit else out

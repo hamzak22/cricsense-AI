@@ -154,7 +154,7 @@ def rollback(task: str, to_version: str, models_dir: Path = MODELS_DIR) -> None:
 
 | Task | Bundle keys | Promotion metric |
 |---|---|---|
-| `win_prob` | model, features, model_name, venues (list for API validation) | test `roc_auc` ↑ |
+| `win_prob` | model, features, model_name, venues (list for API validation) | test `log_loss` ↓ |
 | `final_score` | model, features, model_name | test `mae` ↓ |
 | `timeseries` | model, features, model_name, arima_summary | test `mae` ↓ |
 | `clustering` | bat/bowl pipelines, cluster-name maps, roles table, PCA coordinates | silhouette ↑ |
@@ -174,7 +174,7 @@ In CI, the `models/` folder starts empty on every run, so the first model is alw
 
 | Task | Baseline | Improved | Selection metric | Other metrics logged |
 |---|---|---|---|---|
-| Win probability | WP1 logistic (3 features) | WP4/WP5 LightGBM | valid log loss | ROC-AUC, Brier, accuracy, F1 (train and valid) |
+| Win probability | WP1 logistic (3 features) | WP2 logistic (8 chase features) | valid log loss | ROC-AUC, Brier, accuracy, F1 (train and valid) |
 | Final score | FS0 CRR heuristic | FS4 LightGBM | valid MAE | RMSE, R², MAE by over |
 | Next-over runs | TS0 naive | TS3 LightGBM lags | valid MAE | RMSE |
 | Season trend | naive / rolling-20 | ARIMA | walk-forward MAE | AIC |
@@ -185,8 +185,8 @@ In CI, the `models/` folder starts empty on every run, so the first model is alw
 **Minimum count:** 25+ logged runs, which is clearly "multiple experiments".
 
 ### Observation templates (fill in with your numbers)
-- **Best-performing model:** "For win probability, the regularised LightGBM (WP4) achieved the lowest validation log loss (x.xxx vs x.xxx for the logistic baseline), a z% improvement…"
-- **Overfitting:** "WP3 (default LightGBM) reached train AUC 0.97 but valid AUC 0.84, a gap of 0.13. Reducing `num_leaves` to 15 and raising `min_child_samples` to 300 shrank the gap to 0.02 while improving valid log loss."
+- **Best-performing model:** "For win probability, the logistic regression on all eight chase features (WP2) achieved the lowest validation log loss (0.320 vs 0.352 for the 3-feature baseline), a 9% improvement…"
+- **Overfitting:** "Adding venue (WP3) improved train log loss (0.414 → 0.389) but worsened validation (0.320 → 0.378): with few matches per ground, the venue weights fit noise, so venue was left out."
 - **Underfitting:** "The 3-feature logistic regression underfits late-chase states: its calibration curve is S-shaped because it cannot model the interaction between runs needed and balls left."
 - **Data quality:** quote `reports/data_quality.csv` (11 excluded matches, 1 renamed venue, 2 miscounted overs, 2 new teams).
 - **Drift:** "2026 first-innings scores average x higher than the training seasons; DeepChecks flagged drift in `runs`, `current_rr`…"

@@ -1,0 +1,3 @@
+image,size_mb,cold_build_s,code_rebuild_s,runs_as_root,healthcheck
+naive,2801,813,482,yes,no
+optimised,609,151,3,no,yes

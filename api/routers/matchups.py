@@ -4,8 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.deps import ModelStore, get_store
 from api.routers.players import _jsonable
-from cricket.features.matchups import OUTCOMES
-from cricket.models.train_association import filter_rules
+from cricket.features.matchups import OUTCOMES, filter_rules
 
 router = APIRouter(prefix="/matchups", tags=["matchups (association rules)"])
 

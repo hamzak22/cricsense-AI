@@ -5,8 +5,8 @@ real win-probability result and checks that the *right* check catches it.
 """
 
 import pytest
-from lightgbm import LGBMClassifier
 from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
 
@@ -65,8 +65,8 @@ def test_gate_catches_leakage(win_prob_result, tmp_path):
     for k in ("train_df", "test_df"):
         r[k] = r[k].assign(leak=r[k][r["label"]])
     r["features"] = r["features"] + ["leak"]
-    r["model"] = Pipeline([("pre", make_preprocessor(r["features"], [], scale=False)),
-                           ("clf", LGBMClassifier(n_estimators=50, verbose=-1))]).fit(*_xy(r))
+    r["model"] = Pipeline([("pre", make_preprocessor(r["features"], [])),
+                           ("clf", LogisticRegression(max_iter=1000))]).fit(*_xy(r))
     with pytest.raises(GateFailure, match="Feature Label Correlation"):
         run_gate([r], out_dir=tmp_path)
 

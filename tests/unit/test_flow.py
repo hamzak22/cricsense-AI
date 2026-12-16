@@ -139,6 +139,38 @@ def test_message_truncated(monkeypatch):
     assert len(calls[0]["content"]) <= 2000       # Discord's limit
 
 
+# ---------------------------------------------------------------- API hot-reload
+def test_reload_api_disabled_without_url(monkeypatch):
+    calls = []
+    monkeypatch.delenv("API_RELOAD_URL", raising=False)
+    monkeypatch.setattr(tf.requests, "post", lambda *a, **k: calls.append(1))
+    assert tf.reload_api() is False
+    assert calls == []
+
+
+def test_reload_api_sends_admin_token(monkeypatch):
+    calls = []
+
+    def fake_post(url, headers, timeout):
+        calls.append((url, headers))
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setenv("API_RELOAD_URL", "http://api:8000/admin/reload")
+    monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
+    monkeypatch.setattr(tf.requests, "post", fake_post)
+    assert tf.reload_api() is True
+    assert calls == [("http://api:8000/admin/reload", {"X-Admin-Token": "s3cret"})]
+
+
+def test_reload_api_error_swallowed(monkeypatch):
+    def boom(*a, **k):
+        raise tf.requests.ConnectionError("api down")
+
+    monkeypatch.setenv("API_RELOAD_URL", "http://api:8000/admin/reload")
+    monkeypatch.setattr(tf.requests, "post", boom)
+    assert tf.reload_api() is False               # no exception
+
+
 # ---------------------------------------------------------------- registration
 class _Model:
     """Predicts a constant; stands in for a trained regressor."""

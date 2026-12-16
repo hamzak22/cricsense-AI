@@ -202,13 +202,12 @@ def test_gate_catches_leakage(win_prob_result, tmp_path):
         r[k] = r[k].assign(leak=r[k][r["label"]])
     r["features"] = r["features"] + ["leak"]
     # retrain quickly so the model accepts the new column
-    from lightgbm import LGBMClassifier
-    from cricket.models.common import make_preprocessor
+    from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
-    num = [f for f in r["features"] if f != "venue"]
-    r["model"] = Pipeline([("pre", make_preprocessor(num, ["venue"], scale=False)),
-                           ("clf", LGBMClassifier(verbose=-1))]).fit(r["train_df"][r["features"]],
-                                                                    r["train_df"][r["label"]])
+    from cricket.models.common import make_preprocessor
+    r["model"] = Pipeline([("pre", make_preprocessor(r["features"], [])),
+                           ("clf", LogisticRegression(max_iter=1000))]).fit(r["train_df"][r["features"]],
+                                                                           r["train_df"][r["label"]])
     with pytest.raises(RuntimeError):
         run_gate([r], out_dir=tmp_path)
 ```

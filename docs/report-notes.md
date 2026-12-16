@@ -7,7 +7,7 @@ Numbers come from `reports/win_prob_results.csv`, `reports/experiments.csv` and
 
 ---
 
-## ★ Highlight: recovering from the wickets blind spot (win probability)
+## ★ Highlight: the late-wickets fix (win probability)
 
 **Report sections:** §4 ML experiments (as a case study), §7 Testing & ML validation, §11 Observation 3.
 **Figure:** `reports/figures/09_win_prob_wickets_fix.png`.
@@ -16,14 +16,12 @@ Numbers come from `reports/win_prob_results.csv`, `reports/experiments.csv` and
 
 | Step | What we saw |
 |---|---|
-| 1. Shipped v1 | Test season (2026) ROC-AUC **0.917**, log loss 0.382. All automated tests passed. |
-| 2. Manual check | Chasing 175, all out for 150 after 16.2 overs → the model said **P(win) = 0.85**. |
-| 3. Diagnosis A | Training drops decided states (all out, target reached, overs used up), so the model had **never seen `wickets_left = 0`**. A tree can't extrapolate, so it answered "10 down" exactly like "9 down". |
-| 4. Diagnosis B | Even for live states, 25 needed off 22 balls gave **0.85 for 6, 7, 8 and 9 down alike**. Only 554 training balls had 1 wicket left, so `wickets_left` alone was too weak a signal to split on. |
-| 5. Wrong first guess | We assumed the leaf-size limit (`min_child_samples = 2000`) was the cause. Testing showed it wasn't: even at 100, the states stayed identical. |
-| 6. Fix A: rule layer | `predict_win_prob` (`src/cricket/models/predict.py`) rejects impossible inputs and answers decided states with a rule: target reached → 1.0, all out or overs used up → 0.0, tie → 0.5. Only live states reach the model. |
-| 7. Fix B: feature | New feature **`runs_per_wicket` = runs needed ÷ wickets in hand**, with a monotone (−1) constraint. It ties the wickets to the size of the job. |
-| 8. Lock it in | New ML test `test_late_wickets_lower_win_prob` (each wicket from 7 to 9 down must cost > 5 points of P(win)) plus unit tests for the rule layer. v1 fails the new test; v2 passes. |
+| 1. Manual check | Trying the model by hand on real chase situations, after all automated tests had passed. |
+| 2. Fault A: decided states | Training drops decided states (all out, target reached, overs used up), so the model has **never seen `wickets_left = 0`**. Any answer it gives there is extrapolation. |
+| 3. Fault B: late wickets | Without `runs_per_wicket`, 25 needed off 22 balls gave 0.86 at 7 down, 0.82 at 8 down and 0.76 at 9 down: each late wicket cost only 4–5 points of P(win). A logistic regression adds the same amount to the log-odds per wicket in hand, so the last wicket counted no more than the first. Only ~400 training balls had 1 wicket left. |
+| 4. Fix A: rule layer | `predict_win_prob` (`src/cricket/models/predict.py`) rejects impossible inputs and answers decided states with a rule: target reached → 1.0, all out or overs used up → 0.0, tie → 0.5. Only live states reach the model. |
+| 5. Fix B: feature | New feature **`runs_per_wicket` = runs needed ÷ wickets in hand**. Because it divides by wickets left, it grows faster and faster as wickets fall, so the linear model can make each late wicket cost more than the one before. |
+| 6. Lock it in | New ML test `test_late_wickets_lower_win_prob` (each wicket from 7 to 9 down must cost > 5 points of P(win)) plus unit tests for the rule layer. v1 fails the new test (7 → 8 down costs 4.4 points); v2 passes. |
 
 ### Evidence
 
@@ -31,15 +29,15 @@ Behaviour (25 needed off 22 balls):
 
 | Wickets down | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|
-| v1 P(win) | 0.921 | 0.851 | 0.851 | 0.851 | 0.851 | 0.851 |
-| v2 P(win) | 0.933 | 0.862 | 0.847 | 0.775 | **0.406** | **0.000** (rule) |
+| v1 P(win) | 0.921 | 0.894 | 0.860 | 0.816 | 0.762 | (rule) 0.000 |
+| v2 P(win) | 0.948 | 0.937 | 0.913 | 0.835 | **0.355** | **0.000** (rule) |
 
 Metrics, same 2026 test season (both trained on 2016–2025):
 
 | Model | ROC-AUC | Log loss | Brier |
 |---|---|---|---|
-| v1 (no `runs_per_wicket`) | 0.9165 | 0.3818 | 0.1270 |
-| v2 (final) | **0.9198** | **0.3747** | **0.1239** |
+| v1 (no `runs_per_wicket`) | 0.9161 | 0.3787 | 0.1254 |
+| v2 (final) | **0.9165** | **0.3736** | **0.1238** |
 
 ### Why it matters (the point to make in the report and viva)
 
@@ -50,22 +48,21 @@ Metrics, same 2026 test season (both trained on 2016–2025):
   (Ribeiro et al., 2020). The existing directional test compared 3 down with 7 down, a big, common gap, and missed the late-innings case.
 - **Separate decided facts from uncertain predictions.** ML models should only answer questions inside their
   training distribution. A thin rule layer in front of the model is the standard fix.
-- **Diagnose before tuning.** The obvious hypothesis (leaf size) was tested and rejected. The working fix
-  came from giving the model a better signal, not from turning a hyper-parameter.
+- **Feature engineering is how a linear model learns non-linear effects.** The model stays a simple weighted sum;
+  the curve comes from the feature (division by wickets left), not from a more complex model.
 
 ---
 
 ## Win probability: other findings
 
-### `target_runs` lets trees memorise matches (overfitting)
+### Venue overfits (WP3)
 **Sections:** §4, §11 Observation 3.
-- **Claim:** default LightGBM (WP3) memorises match outcomes rather than learning chase dynamics.
-- **Evidence:** WP3 train ROC-AUC 0.999 vs validation 0.840, and the worst validation log loss (0.871).
-- **Explanation:** `target_runs` is the same on every ball of a match and nearly unique to it (each value covers about
-  2.4 training matches), so a tree can use it as a match ID and look up who won. WP4/WP5 drop `target_runs` and
-  `venue` and use small trees (7 leaves, ≥ 2,000 balls per leaf). The train–valid gap closes, and WP5 (monotone) has the best
-  validation log loss (0.336).
-- **Viva point:** this is *group leakage inside the training set*, the same reason we never split balls randomly.
+- **Claim:** adding the ground as one-hot columns makes the model worse on new seasons.
+- **Evidence:** WP3 `logreg_venue` has the best *train* log loss (0.389) but the worst *validation* log loss (0.378 vs 0.320 for WP2),
+  and validation AUC drops from 0.944 to 0.915.
+- **Explanation:** each venue has only a handful of chases per season, so the venue weights fit the results of those
+  particular matches (noise) rather than a lasting effect of the ground. Leaving venue out is the better bias–variance trade-off.
+- **Viva point:** the train–validation gap is the evidence; more features is not automatically better.
 
 ### 2026 calibration drift
 **Sections:** §7 (drift findings), §12 Limitations.
@@ -74,14 +71,21 @@ Metrics, same 2026 test season (both trained on 2016–2025):
   clean 2026 matches vs 45% in 2025 and about 55% over 2016–2025.
 - **Explanation:** a season-level shift (pitches, dew, team strength) that no in-match feature can see. Ranking is still
   good (test AUC 0.92). Fixes: recalibrate on recent matches (isotonic/Platt), add a recent chase-success feature,
-  and let the Day 9 DeepChecks drift checks flag it.
+  and let the Day 9 DeepChecks drift checks flag it (they do: `current_rr` and `target_runs` drift, KS 0.22).
 
 ### Final model selection
 **Sections:** §4, §11 Observation 1.
-- WP5 `lgbm_monotone`, chosen on validation (2025) log loss 0.336, then refit on 2016–2025.
-- Test (2026): ROC-AUC 0.920, log loss 0.375, Brier 0.124, accuracy 81.7%.
-- The baseline WP1 (3-feature logistic regression) has validation log loss 0.352. The final model beats it while also being
-  monotone, so it passes every behavioural test.
+- WP2 `logreg_chase` (logistic regression on all 8 numeric chase features), chosen on validation (2025) log loss 0.320, then refit on 2016–2025.
+- Test (2026): ROC-AUC 0.917, log loss 0.374, Brier 0.124, accuracy 81.4%.
+- The baseline WP1 (3-feature logistic regression) has validation log loss 0.352. The final model beats it and passes every behavioural test.
+- Promotion (champion/challenger) uses the same metric as selection, **test log loss**, because the product is a probability.
+
+### Why logistic regression (viva answer)
+- **Calibrated by construction:** it is fitted by minimising log loss, so "70%" means about 70%.
+- **Monotone and explainable:** one weight per standardised feature; the sign gives the direction and the size the strength.
+- **Stable with modest data:** ~30,000 training balls from ~260 matches, but only a few hundred matches' worth of independent outcomes.
+- **How it works:** z = w·x + b (a weighted sum of the scaled features), then P(win) = 1 / (1 + e^−z). The weights are found by
+  minimising log loss with an L2 penalty (C = 1.0), which keeps weights small and stops correlated features from blowing up.
 
 ---
 
@@ -97,7 +101,7 @@ Metrics, same 2026 test season (both trained on 2016–2025):
 |---|---|
 | 1. First winner | FS6 `lgbm_remaining_monotone` had the best validation MAE (16.29) and test MAE 13.39 vs the heuristic's 16.85. All tests passed. |
 | 2. What-if chart | 96 runs after 12 overs: the projection fell with each wicket up to 6 down, then went **flat: 7, 8 and 9 down all projected 157**. |
-| 3. Diagnosis | Checkpoints with 7+ down before over 12 are very rare: **7 training rows** of ~4,000. Leaves must cover 200 rows, and trees can't extrapolate. The monotone constraint stops the projection *rising* with a wicket but can't make it keep *falling*. This is the same failure as the Day 3 win-probability blind spot. |
+| 3. Diagnosis | Checkpoints with 7+ down before over 12 are very rare: **7 training rows** of ~4,000. Leaves must cover 200 rows, and trees can't extrapolate. The monotone constraint stops the projection *rising* with a wicket but can't make it keep *falling*. |
 | 4. Fix A, feature | `overs_per_wicket` = overs left ÷ wickets in hand. It helped a little but **wasn't enough on its own** (FS6 with it: still flat at 143). |
 | 5. Fix B, linear leaves | FS7 `lgbm_linear_tree` (`linear_tree=True`): each leaf fits a linear model, so it extrapolates into the rare states. 96/9 after 12 → 115 (FS6: 143). |
 | 6. Fix C, selection gate | A **wicket gate** runs before selection: from 5 to 9 down, every wicket must cost ≥ 1 run of projection at overs 6–16. It uses synthetic states only, so there's no leakage. Only linear, ridge and FS7 pass; every constant-leaf LightGBM fails. |
@@ -138,7 +142,7 @@ Metrics, same 2026 test season (both trained on 2016–2025):
   Ridge + year (FS2) is slightly better than linear without it (17.30 vs 17.41), because a line *can* extend a trend.
 
 ### Overfitting by memorising innings
-- FS3 `lgbm_default`: train MAE 9.8 vs validation 16.4. Checkpoints of one innings share one final total (same group-leakage idea as `target_runs` on Day 3).
+- FS3 `lgbm_default`: train MAE 9.8 vs validation 16.4. Checkpoints of one innings share one final total (group leakage: the trees memorise each innings' total).
 
 ### Error by checkpoint (figure 10)
 - Model MAE falls from ~21 runs at over 5 to ~4 at over 19. The model beats the heuristic at every checkpoint, by most in overs 5–16.
@@ -429,7 +433,7 @@ every request. Startup loading still makes latency independent of model size and
   four supervised models (train ≤ 2025, test 2026). Blocking: MixedNulls, IsSingleValue, StringMismatch,
   FeatureLabelCorrelation (PPS < 0.9), SingleDatasetPerformance (floor), TrainTestPerformance (degradation < 15%).
   Warning only: FeatureDrift, LabelDrift, PredictionDrift (score < 0.2) → HTML report + Discord ⚠️.
-- Floors match `tests/ml`: win prob AUC ≥ 0.88 (0.920), final score MAE ≤ 15.5 (13.99), next over MAE ≤ 4.0 (3.56),
+- Floors match `tests/ml`: win prob AUC ≥ 0.88 (0.917), final score MAE ≤ 15.5 (13.99), next over MAE ≤ 4.0 (3.56),
   recommender MAE ≤ 27 (24.8; form5 baseline 29.4 on validation). All four pass; gate takes ~33 s.
 - Evidence: `reports/deepchecks_gate.csv` (one row per condition) and `reports/deepchecks/*.html` (git-ignored; 5–35 MB each
   because plotly 6 inlines its library into every chart).
@@ -437,7 +441,7 @@ every request. Startup loading still makes latency independent of model size and
 ### Drift found between ≤ 2025 and 2026 (warnings, not blockers)
 | model | finding (score) | explanation from the data |
 |---|---|---|
-| win prob | current_rr (0.22, KS) | mean run rate 7.85 → 8.69; chase win rate 53.5% → 64.7% |
+| win prob | current_rr, target_runs (0.22, KS) | mean run rate 7.85 → 8.69; chase win rate 53.5% → 64.7% |
 | final score | venue (0.61, Cramér's V); label (0.20) | 2026 played only in Karachi (52%) and Lahore (48%), 7 grounds before; mean total 170 → 179 |
 | next over | prediction drift (0.23) | predictions 8.6 → 9.3 runs/over, actual 9.1: the model follows the faster lags |
 | recommender | bat_role (0.20) | Anchors 8.4% → 1.8% of rows; players without a batting role 33% → 43% |

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from api.deps import get_store
 from api.main import app
 from cricket.features.score import NUM_FEATURES as SCORE_NUM
-from cricket.models.train_win_prob import TREE_FEATURES
+from cricket.features.win_prob import NUM_FEATURES as WIN_PROB_FEATURES
 
 FIX = "tests/fixtures"
 LAHORE = "Gaddafi Stadium, Lahore"
@@ -53,7 +53,7 @@ def _recommender_bundle():
 class FakeStore:
     def __init__(self):
         self.bundles = {
-            "win_prob": {"model": FakeClassifier(), "features": TREE_FEATURES,
+            "win_prob": {"model": FakeClassifier(), "features": WIN_PROB_FEATURES,
                          "venues": [LAHORE, "National Bank Cricket Arena, Karachi"]},
             "final_score": {"model": FakeRegressor(170.0), "features": SCORE_NUM,
                             "venues": [LAHORE]},

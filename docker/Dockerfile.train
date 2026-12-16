@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# CricSense trainer image: runs the Prefect training flow.
+# Default command serves the 'weekly-retrain' deployment (cron Mon 03:00) against
+# PREFECT_API_URL. One-off run:  docker compose run --rm trainer python -m flows.training_flow
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src:/app
+# LightGBM needs the OpenMP runtime, which slim images don't include
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+# Same uid as a typical Linux desktop user, so files written to the bind-mounted
+# models/ and reports/ folders stay owned by you on the host, not by root.
+RUN useradd --create-home --uid 1000 appuser
+WORKDIR /app
+COPY requirements/ requirements/
+RUN pip install --no-cache-dir -c requirements/lock.txt -r requirements/train.txt
+COPY src/ src/
+COPY flows/ flows/
+RUN mkdir -p data/processed models reports && chown -R appuser:appuser /app
+USER appuser
+CMD ["python", "-m", "flows.training_flow", "--serve"]

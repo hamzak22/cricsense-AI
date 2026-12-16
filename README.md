@@ -15,7 +15,7 @@ Trained on 357 matches (83,749 deliveries, 2016â€“2026). Models learn from 2016â
 
 | Task | Type | Selected model | Result |
 |---|---|---|---|
-| Win probability | Classification | LightGBM with monotone constraints | Test ROC-AUC **0.920**, log loss 0.375 |
+| Win probability | Classification | Logistic regression on 8 chase features | Test ROC-AUC **0.917**, log loss 0.374 |
 | Final score | Regression | LightGBM with linear leaves | Test MAE **13.99 runs** (baseline 16.85) |
 | Next-over runs | Time series | LightGBM with lag features | Test MAE **3.56 runs** |
 | Player roles | PCA + clustering | K-Means, 4 batting and 4 bowling roles | Stability (ARI) **0.998** batting, **0.972** bowling |
@@ -68,6 +68,36 @@ On macOS or Linux, create the environment with `python3.11 -m venv .venv` and ac
 
 To install the exact versions used in development, add `-c requirements/lock.txt` to the first
 `pip install -r` command.
+
+## Docker
+
+No local Python needed. The full stack is the API, the Prefect server, PostgreSQL (Prefect's
+database) and a trainer that retrains every Monday at 03:00:
+
+```bash
+cp .env.example .env                                   # optional: set ADMIN_TOKEN etc.
+docker compose up -d --build --wait
+docker compose run --rm trainer python -m flows.training_flow --fast   # first training run
+docker compose ps                                      # all services up, api "healthy"
+```
+
+Then open http://localhost:8000/app/ (web page), http://localhost:8000/docs (API) and
+http://localhost:4200 (Prefect UI). In Compose, `./models` is mounted into the API. After each
+run the trainer calls `POST /admin/reload`, so a newly promoted model goes live without a
+restart. To retrain now: `docker compose exec trainer prefect deployment run
+'cricket-training-pipeline/weekly-retrain'`. To stop: `docker compose down` (add `-v` to also
+delete Prefect's database).
+
+The API image on its own (trained models are copied in, so train first):
+
+```bash
+docker build -f docker/Dockerfile.api -t cricket-api:local .
+docker run --rm -p 8000:8000 cricket-api:local
+python scripts/smoke_test.py http://localhost:8000      # health, 6 models, one prediction
+```
+
+`docker/Dockerfile.naive` is a deliberately unoptimised image, kept only for the size and
+build-time comparison in the report.
 
 ## Using the web page
 
@@ -164,7 +194,8 @@ src/cricket/
 notebooks/           Exploration and scenario tests for each task
 tests/               unit, api, data and ml tests, plus fixture matches
 reports/             Result tables, experiment log and figures
-scripts/             API latency and reliability experiments
+scripts/             Container smoke test, API latency and reliability experiments
+docker/              API and trainer images (plus a naive one for comparison)
 data/raw/psl/        Cricsheet match files
 docs/                Roadmap, findings log and viva guide
 ```

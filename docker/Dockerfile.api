@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# CricSense API image: multi-stage, slim, non-root, serving dependencies only.
+# Build:  docker build -f docker/Dockerfile.api -t cricket-api:local .
+# Run:    docker run --rm -p 8000:8000 cricket-api:local   ->  http://localhost:8000/docs
+
+# ---------- stage 1: build dependencies ----------
+FROM python:3.11-slim AS builder
+WORKDIR /build
+# Requirement files first: this layer stays cached until the requirements change.
+# lock.txt is used as constraints, so the image gets the exact library versions the
+# models were trained with (a pickle from one scikit-learn may not load in another).
+COPY requirements/base.txt requirements/api.txt requirements/lock.txt requirements/
+RUN pip install --no-cache-dir --prefix=/install \
+        -c requirements/lock.txt -r requirements/api.txt \
+    # Libraries ship their own test suites (pandas, scipy, sklearn, pyarrow: ~170 MB) that
+    # are never imported at runtime. Only `tests` dirs: numpy.testing IS imported by scipy.
+    && find /install -type d -name tests -prune -exec rm -rf {} +
+
+# ---------- stage 2: runtime ----------
+FROM python:3.11-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src:/app \
+    MODELS_DIR=/app/models
+# LightGBM needs the OpenMP runtime, which slim images don't include
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --create-home --uid 1000 appuser
+WORKDIR /app
+COPY --from=builder /install /usr/local
+COPY src/ src/
+COPY api/ api/
+COPY frontend/ frontend/
+COPY models/ models/
+RUN mkdir -p logs && chown -R appuser:appuser /app
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen(f'http://localhost:{os.getenv(\"PORT\",\"8000\")}/health').status==200 else 1)"
+# Shell form so cloud hosts can inject PORT / WEB_CONCURRENCY (Render free tier: 512 MB -> 1 worker)
+CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1}"]

@@ -1,0 +1,29 @@
+# Keep the build context small: data, history, caches and docs never enter an image.
+# models/ is deliberately NOT ignored: the API image bakes the trained models in.
+.git
+.gitignore
+.gitattributes
+.github
+.claude
+.venv
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.xml
+*.egg-info/
+data/
+mlruns/
+mlruns.db
+reports/
+logs/
+notebooks/
+docs/
+tests/
+docker-compose.yml
+.env
+.env.*
+!.env.example

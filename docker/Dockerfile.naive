@@ -1,0 +1,10 @@
+# Deliberately NAIVE image, for the optimisation experiment in the report only
+# (docs/roadmap/09-docker.md §2.7). Do not deploy: full base image, whole repo in one
+# layer (any code edit reinstalls every package), dev+train dependencies, runs as root,
+# no healthcheck.
+FROM python:3.11
+WORKDIR /app
+COPY . .
+RUN pip install -r requirements/dev.txt
+ENV PYTHONPATH=/app/src:/app
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

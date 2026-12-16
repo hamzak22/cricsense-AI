@@ -45,7 +45,7 @@ flowchart TD
     F --> F3[Over series with lags]
     F --> F4[Player batting/bowling profiles]
     F --> F5[Fantasy points + point-in-time form]
-    F1 --> M1[Classification<br/>LogReg → LightGBM]
+    F1 --> M1[Classification<br/>LogReg: core → chase features]
     F2 --> M2[Regression<br/>Heuristic → LightGBM]
     F3 --> M3[Time series<br/>Naive → ARIMA → LightGBM]
     F4 --> M4[PCA → K-Means roles]
@@ -90,9 +90,9 @@ flowchart LR
 
 Write each as **claim → evidence (your number or figure) → explanation**.
 
-1. **Best-performing model** (per task): "LightGBM (regularised) was best for win probability: test ROC-AUC 0.xx and log loss 0.xx vs 0.xx for the logistic baseline. Its advantage comes from modelling the interaction between wickets in hand and required rate, which a linear model can't express."
+1. **Best-performing model** (per task): "Logistic regression on eight chase features was best for win probability: test ROC-AUC 0.917 and log loss 0.374. Its gain over the 3-feature baseline comes from engineered features such as `runs_per_wicket`, which let a linear model capture the interaction between wickets in hand and runs needed."
 2. **Data-quality issues:** the 12-row table from Module 1, plus their impact. "Excluding 11 reduced-over matches removed 3% of matches but eliminated rows whose `balls_left` was wrong by up to 60 balls."
-3. **Overfitting/underfitting patterns:** train-vs-valid gaps per experiment. Default LightGBM overfits (show the gap) and regularisation fixes it. The 3-feature logistic model underfits (S-shaped calibration). K-Means with large k overfits noise (silhouette drops). Recommender: `form5` is noisy (high variance) and `career_mean` is stale (high bias), and the model blends both.
+3. **Overfitting/underfitting patterns:** train-vs-valid gaps per experiment. Adding venue to the win-probability model overfits (better train, worse validation). The 3-feature logistic model underfits (S-shaped calibration). K-Means with large k overfits noise (silhouette drops). Recommender: `form5` is noisy (high variance) and `career_mean` is stale (high bias), and the model blends both.
 4. **Deployment speed improvements with CI/CD:** the speed table from Module 10 (manual steps vs one push; minutes from commit to production; cold vs warm cache).
 5. **Reliability improvements via Prefect:** the 3 demos from Module 6 (recovered transient failure; bad data stopped before promotion; 30% failure rate → ~1% with 3 retries; the API never served a model from a failed run).
 

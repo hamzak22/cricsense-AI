@@ -44,7 +44,7 @@ def p_win(bundle, *state) -> float:
 # ---------- performance ----------
 
 def test_win_prob_auc_threshold(win_prob_bundle):
-    # About 0.03 below what we achieve (0.917), so normal noise doesn't fail CI.
+    # About 0.04 below what we achieve (0.917), so normal noise doesn't fail CI.
     assert win_prob_bundle["metrics"]["roc_auc"] >= 0.88
 
 
@@ -74,9 +74,10 @@ def test_more_wickets_lowers_win_prob(win_prob_bundle):
 
 
 def test_late_wickets_lower_win_prob(win_prob_bundle):
-    """Regression test for the 'wickets blind spot' found on Day 3: the first
-    version gave 7, 8 and 9 down the same P(win) (0.85) for 25 needed off 22.
-    Each extra wicket must now cost a clear amount of win probability."""
+    """Regression test for the late-wickets fix found on Day 3: without
+    `runs_per_wicket`, every wicket cost about the same 4-5 points of P(win), so
+    losing the 8th wicket chasing 25 off 22 barely mattered (0.86 -> 0.82).
+    Each extra late wicket must cost a clear amount of win probability."""
     p = {w: p_win(win_prob_bundle, 175, 150, w, 98, VENUE) for w in (7, 8, 9)}
     assert p[7] - p[8] > 0.05
     assert p[8] - p[9] > 0.05

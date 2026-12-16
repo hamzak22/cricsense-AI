@@ -80,7 +80,7 @@ Every training function returns a dict with the same keys, so the Prefect flow (
 |---|---|---|
 | `task` | all | `"win_prob"`, `"final_score"`, `"timeseries"`, `"clustering"`, `"association"`, `"recommender"` |
 | `model` | all | Fitted object(s) the API needs |
-| `model_name` | all | Winning experiment, e.g. `"lgbm_regularised"` |
+| `model_name` | all | Winning experiment, e.g. `"logreg_chase"` |
 | `features` | supervised + recommender | Exact column order the model expects |
 | `metrics` | all | Final (test) metrics dict, stored in `metadata.json` |
 | `primary_metric` | all | `(metric_name, higher_is_better)` or `None` for always-promote |
@@ -148,23 +148,23 @@ def build_win_prob_dataset(deliveries: pd.DataFrame, matches: pd.DataFrame) -> p
 
 ### A.3 Training: `src/cricket/models/train_win_prob.py`
 
-Run **five experiments**, each a step up from the last. That gives you the "baseline vs improved" story for the report.
+Run **three experiments**, all logistic regression, each adding features to the last. That gives you the "baseline vs improved" story for the report.
 
 | ID | Name | Features | Model | Purpose |
 |---|---|---|---|---|
 | WP1 | `logreg_core` | runs_needed, balls_left, wickets_left | Logistic Regression | Simplest sensible baseline |
-| WP2 | `logreg_full` | all numeric + venue | Logistic Regression | Does feature engineering help a linear model? |
-| WP3 | `lgbm_default` | all | LightGBM defaults | Non-linear interactions |
-| WP4 | `lgbm_regularised` | all | LightGBM, fewer leaves, more `min_child_samples` | Fight overfitting |
-| WP5 | `lgbm_monotone` | numeric only | LightGBM + monotone constraints | Cricket-logical behaviour (passes behavioural tests) |
+| WP2 | `logreg_chase` | all 8 numeric chase features (incl. `runs_per_wicket`) | Logistic Regression | Does feature engineering help? |
+| WP3 | `logreg_venue` | WP2 + venue (one-hot) | Logistic Regression | Does the ground add signal, or overfit? |
+
+Why logistic regression: the product is a probability shown on screen, so calibration matters most. Logistic
+regression is fitted by minimising log loss, so its probabilities are calibrated by construction. It is monotone in
+each feature and easy to explain (one weight per standardised feature).
 
 ```python
 import pandas as pd
-from lightgbm import LGBMClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-from cricket.config import RANDOM_STATE
 from cricket.evaluation.metrics import classification_metrics, prefixed
 from cricket.evaluation.tracking import log_experiment
 from cricket.features.common import time_split
@@ -173,29 +173,16 @@ from cricket.models.common import make_preprocessor
 
 CORE = ["runs_needed", "balls_left", "wickets_left"]
 ALL = NUM_FEATURES + CAT_FEATURES
-# order must match NUM_FEATURES: target, needed, balls_left, wkts_left, crr, rrr, rr_gap
-MONOTONE = [0, -1, +1, +1, 0, -1, +1]
 
-def _lgbm(**kw):
-    return LGBMClassifier(random_state=RANDOM_STATE, verbose=-1, **kw)
+def _logreg(num, cat):
+    # Standardise first: the L2 penalty treats all weights alike, so features need one scale.
+    return Pipeline([("pre", make_preprocessor(num, cat)),
+                     ("clf", LogisticRegression(max_iter=3000, C=1.0))])
 
 CANDIDATES = {
-    "logreg_core": (CORE, lambda: Pipeline([
-        ("pre", make_preprocessor(CORE, [])), ("clf", LogisticRegression(max_iter=1000))])),
-    "logreg_full": (ALL, lambda: Pipeline([
-        ("pre", make_preprocessor(NUM_FEATURES, CAT_FEATURES)),
-        ("clf", LogisticRegression(max_iter=2000, C=1.0))])),
-    "lgbm_default": (ALL, lambda: Pipeline([
-        ("pre", make_preprocessor(NUM_FEATURES, CAT_FEATURES, scale=False)), ("clf", _lgbm())])),
-    "lgbm_regularised": (ALL, lambda: Pipeline([
-        ("pre", make_preprocessor(NUM_FEATURES, CAT_FEATURES, scale=False)),
-        ("clf", _lgbm(n_estimators=400, learning_rate=0.03, num_leaves=15,
-                      min_child_samples=300, subsample=0.8, subsample_freq=1,
-                      colsample_bytree=0.8, reg_lambda=1.0))])),
-    "lgbm_monotone": (NUM_FEATURES, lambda: Pipeline([
-        ("pre", make_preprocessor(NUM_FEATURES, [], scale=False)),
-        ("clf", _lgbm(n_estimators=400, learning_rate=0.03, num_leaves=15,
-                      min_child_samples=300, monotone_constraints=MONOTONE))])),
+    "logreg_core": (CORE, lambda: _logreg(CORE, [])),
+    "logreg_chase": (NUM_FEATURES, lambda: _logreg(NUM_FEATURES, [])),
+    "logreg_venue": (ALL, lambda: _logreg(NUM_FEATURES, CAT_FEATURES)),
 }
 
 def train_win_prob(deliveries: pd.DataFrame, matches: pd.DataFrame) -> dict:
@@ -207,7 +194,7 @@ def train_win_prob(deliveries: pd.DataFrame, matches: pd.DataFrame) -> dict:
         m_tr = classification_metrics(train[LABEL], model.predict_proba(train[feats])[:, 1])
         m_va = classification_metrics(valid[LABEL], model.predict_proba(valid[feats])[:, 1])
         metrics = {**prefixed(m_tr, "train_"), **prefixed(m_va, "valid_")}
-        log_experiment("win_prob", name, params=model.get_params()["clf"].get_params(), metrics=metrics)
+        log_experiment("win_prob", name, params=model.named_steps["clf"].get_params(), metrics=metrics)
         scores[name] = m_va["log_loss"]           # select by log loss: we care about calibrated probabilities
 
     best = min(scores, key=scores.get)
@@ -215,17 +202,17 @@ def train_win_prob(deliveries: pd.DataFrame, matches: pd.DataFrame) -> dict:
     final = make().fit(pd.concat([train, valid])[feats], pd.concat([train, valid])[LABEL])
     test_metrics = classification_metrics(test[LABEL], final.predict_proba(test[feats])[:, 1])
     return {"task": "win_prob", "model": final, "model_name": best, "features": feats,
-            "metrics": test_metrics, "primary_metric": ("roc_auc", True),
+            "metrics": test_metrics, "primary_metric": ("log_loss", False),
             "train_df": pd.concat([train, valid]), "test_df": test, "label": LABEL}
 ```
 
 **Model-selection protocol (say this in the viva):** choose the model on the **validation** season (2025), refit on train+valid, then report the **test** season (2026) once. The test set is never used for decisions.
 
 ### A.4 What to analyse and put in the report
-1. Results table WP1–WP5: train vs valid ROC-AUC, log loss and Brier score. A large train–valid gap means overfitting (expect it in WP3, reduced in WP4).
+1. Results table WP1–WP3: train vs valid ROC-AUC, log loss and Brier score. A large train–valid gap means overfitting (expect it in WP3: venue weights fit noise).
 2. **Calibration curve** (`sklearn.calibration.CalibrationDisplay.from_predictions`). A win-probability model must be calibrated: when it says 70%, the team should win about 70% of the time.
 3. **Win-probability worm** for one 2026 match: plot P(win) after every ball. It is the most visual figure in the report.
-4. Feature importance from LightGBM (gain), plus a one-paragraph interpretation.
+4. Feature importance from the standardised logistic-regression coefficients, plus a one-paragraph interpretation.
 5. Expected range: ROC-AUC roughly 0.80–0.90. **Treat anything above 0.95 as suspected leakage and investigate it.**
 
 ---
@@ -413,7 +400,7 @@ Put these in `tests/unit/test_features.py` and `tests/ml/test_supervised.py`.
 | Test type | Test | Assertion |
 |---|---|---|
 | Minimum performance | `test_win_prob_auc_threshold` | Test ROC-AUC ≥ 0.78 (set about 0.03 below what you achieve) |
-| Beats baseline | `test_lgbm_beats_logreg_core` | Chosen model's valid log loss < WP1's |
+| Beats baseline | `test_chosen_model_beats_logreg_core` | Chosen model's valid log loss ≤ WP1's |
 | Beats heuristic | `test_score_model_beats_heuristic` | Test MAE < heuristic MAE |
 | Directional | `test_more_runs_needed_lowers_win_prob` | Same state, 40 more runs needed → lower P(win) |
 | Directional | `test_more_wickets_lowers_win_prob` | 3 down vs 7 down → P(3 down) > P(7 down) |
@@ -436,12 +423,12 @@ def test_more_runs_needed_lowers_win_prob(win_prob_bundle):
     hard = chase_features(180, 80, 3, 84, "Gaddafi Stadium, Lahore")[feats]
     assert model.predict_proba(hard)[0, 1] < model.predict_proba(easy)[0, 1]
 ```
-> Tree models are not automatically monotonic. If a directional test fails on a small change, either use larger gaps in the test or switch to WP5 (monotone constraints). Explaining that trade-off is a strong viva answer.
+> A logistic regression is monotone in each single feature, but correlated features share the credit (in the final model `wickets_left` has a weight near 0 because `runs_per_wicket` carries the wicket effect). Directional tests therefore check the *overall* effect of a change in the match state, not the sign of one weight. Explaining that is a strong viva answer.
 
 ---
 
 ## Definition of done
-- [ ] WP1–WP5, FS0–FS4 and TS0–TS3 logged with train and valid metrics
+- [ ] WP1–WP3, FS0–FS4 and TS0–TS3 logged with train and valid metrics
 - [ ] Best model per task selected on validation and evaluated once on test
 - [ ] Figures: calibration curve, win-prob worm, MAE-by-over, ADF/ACF plots, walk-forward comparison
 - [ ] All unit and ML tests pass
@@ -466,7 +453,7 @@ def test_more_runs_needed_lowers_win_prob(win_prob_bundle):
 1. *Why did you select by log loss rather than accuracy?* The product is a probability. Accuracy only checks which side of 0.5 the prediction lands on, while log loss rewards well-calibrated probabilities.
 2. *Your AUC is 0.87. Is the model good?* It ranks winning states above losing ones 87% of the time. I also checked calibration and that it beats the logistic baseline, and it passes behavioural tests, so it's both accurate and sensible.
 3. *Why not split randomly?* Consecutive balls of one match are almost identical rows with the same label. A random split leaks the match outcome into training and inflates scores. A season split also mimics deployment: train on the past, predict the future.
-4. *How did you detect overfitting?* Train vs valid metrics. LightGBM defaults had a large gap, so I reduced `num_leaves`, raised `min_child_samples` and added subsampling until the gap closed without valid loss getting worse.
+4. *How did you detect overfitting?* Train vs valid metrics. Adding venue to the win-probability model improved train log loss (0.414 → 0.389) but made validation worse (0.320 → 0.378): the venue weights fit noise from a handful of matches per ground, so venue was dropped.
 5. *Why use a heuristic as a baseline?* A model is only useful if it beats what a commentator can do in their head. `CRR × 20` is that bar.
 6. *What is stationarity and why does ARIMA need it?* A stationary series has constant mean and variance over time. ARIMA models deviations around a stable process, so trending series are differenced first (the "I" in ARIMA, `d=1`).
 7. *Why walk-forward validation?* At every step the model sees only the past, which is exactly how forecasts are used in reality.

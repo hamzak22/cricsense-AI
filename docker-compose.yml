@@ -1,0 +1,82 @@
+# CricSense full stack: API + Prefect server + PostgreSQL + scheduled trainer.
+#   cp .env.example .env            (then fill in values)
+#   docker compose up -d --build
+#   docker compose run --rm trainer python -m flows.training_flow   # train right now
+#   API: http://localhost:8000/docs   App: http://localhost:8000/app/   Prefect: http://localhost:4200
+#
+# Models: the API image has models baked in (for deployment), but here ./models is
+# mounted over them, so a model the trainer promotes goes live via /admin/reload.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: prefect
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prefect}
+      POSTGRES_DB: prefect
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prefect"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  prefect-server:
+    # Same Prefect version as requirements/lock.txt, so client and server match.
+    image: prefecthq/prefect:3.9.6-python3.11
+    command: prefect server start --host 0.0.0.0
+    environment:
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://prefect:${POSTGRES_PASSWORD:-prefect}@postgres:5432/prefect
+      PREFECT_UI_API_URL: http://localhost:4200/api
+    ports:
+      - "4200:4200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+    restart: unless-stopped
+
+  trainer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.train
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      MLFLOW_TRACKING_URI: sqlite:////app/reports/mlruns.db
+      # After a run, the flow asks the API to hot-reload the newly promoted models.
+      API_RELOAD_URL: http://api:8000/admin/reload
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+      # No git inside the image: pass the commit so model metadata records it.
+      GITHUB_SHA: ${GIT_SHA:-}
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+      - ./data/processed:/app/data/processed
+      - ./models:/app/models
+      - ./reports:/app/reports
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    image: cricket-api:local
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:

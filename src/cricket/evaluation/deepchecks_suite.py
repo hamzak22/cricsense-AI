@@ -67,7 +67,7 @@ class GateConfig:
 # Floors match tests/ml (about 0.03 AUC / 1.5 runs below what the chosen model
 # achieves on 2026), so CI's ML tests and the gate never disagree.
 GATE = {
-    "win_prob": GateConfig("roc_auc", 0.88, "ROC AUC >= 0.88 (achieved 0.920)"),
+    "win_prob": GateConfig("roc_auc", 0.88, "ROC AUC >= 0.88 (achieved 0.917)"),
     "final_score": GateConfig("neg_mae", -15.5, "MAE <= 15.5 runs (achieved 13.99)"),
     "timeseries": GateConfig("neg_mae", -4.0, "MAE <= 4.0 runs/over (achieved 3.56)"),
     "recommender": GateConfig("neg_mae", -27.0, "MAE <= 27 points (achieved 24.8; form5 29.4)"),

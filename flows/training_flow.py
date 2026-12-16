@@ -74,6 +74,23 @@ def send_discord(message: str) -> bool:
         return False  # a notification failure must not fail the pipeline
 
 
+def reload_api() -> bool:
+    """Ask the running API to hot-reload production models. Never raises.
+
+    Set API_RELOAD_URL (e.g. http://api:8000/admin/reload in Docker Compose) and
+    ADMIN_TOKEN; a newly promoted model then goes live without restarting the API.
+    """
+    url = os.getenv("API_RELOAD_URL")
+    if not url:
+        return False
+    try:
+        r = requests.post(url, headers={"X-Admin-Token": os.getenv("ADMIN_TOKEN", "")},
+                          timeout=30)
+        return r.status_code == 200
+    except requests.RequestException:
+        return False  # the API may be down; the models are registered either way
+
+
 def on_flow_failure(flow, flow_run, state):
     send_discord(f"❌ **{flow.name}** run `{flow_run.name}` ended **{state.name}**\n"
                  f"> {state.message}")
@@ -170,7 +187,7 @@ def _champion_scorers():
     def win_prob(b, r):
         t = r["test_df"]
         return classification_metrics(t[r["label"]],
-                                      b["model"].predict_proba(t[b["features"]])[:, 1])["roc_auc"]
+                                      b["model"].predict_proba(t[b["features"]])[:, 1])["log_loss"]
 
     def final_score(b, r):
         t = r["test_df"]
@@ -266,6 +283,8 @@ def training_pipeline(raw_dir: str = str(RAW_DIR), models_dir: str = str(MODELS_
     text = format_summary(summary, data_hash)
     send_discord(text)
     logger.info(text)
+    if os.getenv("API_RELOAD_URL"):
+        logger.info("API reload %s", "succeeded" if reload_api() else "failed (API unreachable?)")
     return summary
 
 

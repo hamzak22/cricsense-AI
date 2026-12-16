@@ -1,10 +1,11 @@
 name: ci-cd
 
 # quality -> (tests || data-validation) -> train (Prefect + DeepChecks gate) -> ml-tests
+#   -> docker (build the API image with the tested models, smoke-test, size budget, push GHCR)
+#   -> deploy (Render deploy hook with the exact :sha image, then a live smoke test)
 # Each stage runs only if the previous one passed: cheap checks fail fast, so most
 # bugs stop the pipeline within a few minutes, before any training happens.
-# The `docker` and `deploy` jobs (build, smoke-test, push to GHCR, Render) are added
-# with the Dockerfiles at the end of the project; see the placeholder at the bottom.
+# Pull requests run everything except the GHCR push and the deploy.
 
 on:
   push:
@@ -14,6 +15,11 @@ on:
   schedule:
     - cron: "0 3 * * 1"          # continuous training: every Monday 03:00 UTC
   workflow_dispatch:              # manual "retrain now" button in the Actions tab
+    inputs:
+      deploy:
+        description: "Deploy after training"
+        type: boolean
+        default: true
 
 concurrency:                       # a newer push cancels an older run on the same branch
   group: ci-cd-${{ github.ref }}
@@ -150,15 +156,104 @@ jobs:
       - name: ML + integration tests
         run: pytest -m integration
 
-  # docker:   build docker/Dockerfile.api with the `models` artifact, run
-  #           scripts/smoke_test.py against the container, enforce the < 1 GB size
-  #           budget, push :sha and :latest to GHCR (not on pull requests).
-  # deploy:   trigger the Render deploy hook with the :sha image, then run the smoke
-  #           test against the live URL. Both are added with the Docker module.
+  docker:
+    name: docker (build, smoke test, size budget, push GHCR)
+    needs: ml-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write              # push to GitHub Container Registry (this job only)
+    steps:
+      - uses: actions/checkout@v4
+      # The exact models the train job produced and ml-tests passed get baked in.
+      - uses: actions/download-artifact@v4
+        with:
+          name: models
+          path: models/
+      - name: Image name (GHCR requires lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/cricket-api" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.api
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Container smoke test (health, 6 models, one prediction)
+        run: |
+          docker run -d --name api -p 8000:8000 "$IMAGE:${{ github.sha }}"
+          pip install httpx
+          python scripts/smoke_test.py http://localhost:8000
+      - name: Runs as non-root
+        run: test "$(docker exec api whoami)" = appuser
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker logs api || true
+      - name: Image size budget (< 1 GB)
+        run: |
+          SIZE=$(docker image inspect "$IMAGE:${{ github.sha }}" --format '{{.Size}}')
+          echo "Image size: $((SIZE / 1024 / 1024)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$SIZE" -lt 1073741824
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push (immutable sha tag + latest)
+        if: github.event_name != 'pull_request'
+        run: |
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    name: deploy (Render + live smoke test)
+    needs: docker
+    if: >
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (github.event_name != 'workflow_dispatch' || inputs.deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.PROD_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Trigger Render deploy of this exact image
+        id: hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "No RENDER_DEPLOY_HOOK_URL secret: skipping deploy" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/cricket-api:${{ github.sha }}"
+          ENCODED=$(python -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1], safe=''))" "$IMAGE")
+          curl -fsS -X POST "${HOOK}&imgURL=${ENCODED}" > /dev/null
+          echo "Deploying $IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Live smoke test (waits for the deploy and cold start)
+        if: steps.hook.outputs.skipped != 'true' && vars.PROD_URL != ''
+        run: |
+          pip install httpx
+          sleep 60
+          python scripts/smoke_test.py "${{ vars.PROD_URL }}"
 
   notify:
     name: notify (Discord)
-    needs: [quality, tests, data-validation, train, ml-tests]
+    needs: [quality, tests, data-validation, train, ml-tests, docker, deploy]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

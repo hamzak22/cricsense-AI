@@ -313,25 +313,26 @@ def chapter9():
          P("To rebuild a model exactly you need the same <b>code</b>, <b>data</b>, <b>environment</b> "
            "and <b>randomness</b>. Each version's metadata.json pins all four:"),
          code("""
-{ "task": "win_prob",  "version": "v20261209-153240",
-  "model_name": "lgbm_monotone",
-  "metrics":   {"roc_auc": 0.9198, "log_loss": 0.375, ...},   <- test season 2026
+{ "task": "win_prob",  "version": "v20261216-100556",
+  "model_name": "logreg_chase",
+  "metrics":   {"roc_auc": 0.9165, "log_loss": 0.374, ...},   <- test season 2026
   "data_hash": "7700692fec83",       <- SHA-256 of every raw JSON file (data)
-  "git_sha":   "57e849c",            <- commit that trained it (code)
-  "libs": {"sklearn": "1.7.2", "lightgbm": "4.7.0", ...}      <- environment
+  "git_sha":   "0fdcdc1",            <- commit that trained it (code)
+  "libs": {"sklearn": "1.7.2", "pandas": "2.3.3", ...}        <- environment
 }                                       random_state = 42 everywhere (randomness)
 """),
          P("<b>Evidence it works:</b> the second pipeline run re-scored the first run's models on the "
-           "same test season and got identical numbers (AUC 0.9198, MAE 13.99, points captured 0.706). "
+           "same test season and got identical numbers (MAE 13.99, points captured 0.706), and "
+           "test_training_is_reproducible retrains win probability twice and gets identical predictions. "
            "Same data hash + fixed seeds = bit-for-bit reproducible training."),
          P("9.3 The registry: immutable versions and a production pointer", "h2"),
          code("""
 models/win_prob/
-├── v20261209-153240/      bundle.joblib  (model + features + lookup tables)
+├── v20261216-091501/      bundle.joblib  (model + features + lookup tables)
 │                          metadata.json  (metrics, data hash, git sha, libs)
-├── v20261209-153644/      ...            a newer version, never overwrites an old one
-└── production.json        {"version": "v20261209-153644", "metric": "roc_auc",
-                            "metric_value": 0.9198, "previous": "v20261209-153240"}
+├── v20261216-100556/      ...            a newer version, never overwrites an old one
+└── production.json        {"version": "v20261216-100556", "metric": "log_loss",
+                            "metric_value": 0.3736, "previous": "v20261216-091501"}
 """),
          B("<b>Immutable versions:</b> a version folder is written once ("
            + C("mkdir(exist_ok=False)") + "). Any past model can be reloaded exactly as it was."),
@@ -348,7 +349,7 @@ models/win_prob/
            "the task's promotion metric. This stops an automated weekly retrain from silently "
            "shipping a worse model."),
          *table(["Task", "Promotion metric", "Direction"], [
-             ["win_prob", "test ROC-AUC", "higher is better"],
+             ["win_prob", "test log loss (same as selection)", "lower is better"],
              ["final_score", "test MAE (runs)", "lower is better"],
              ["timeseries (next-over runs)", "test MAE", "lower is better"],
              ["clustering", "batting silhouette", "higher is better"],
@@ -476,7 +477,7 @@ with retries:  Running -> Failed attempt -> AwaitingRetry -> Retrying -> Complet
            "is swallowed: an alert must never fail the pipeline it reports on (tested)."),
          code("""
 Training summary (data 7700692fec83)
-• win_prob: v20261209-153644 PROMOTED (roc_auc=0.9198 vs champion 0.9198)
+• win_prob: v20261216-100556 PROMOTED (log_loss=0.3736 vs champion 0.3747)
 • final_score: v20261209-153644 PROMOTED (mae=13.9873 vs champion 13.9873)
 • association: v20261209-153645 PROMOTED
 """),
@@ -749,7 +750,7 @@ def chapter12():
               "drift score &lt; 0.2", "WARN"],
          ], [2.6, 3, 2, 0.9]),
          *table(["Model", "Gate floor (2026 test)", "Achieved", "Same floor in tests/ml"], [
-             ["Win probability", "ROC AUC ≥ 0.88", "0.920", "yes"],
+             ["Win probability", "ROC AUC ≥ 0.88", "0.917", "yes"],
              ["Final score", "MAE ≤ 15.5 runs", "13.99", "yes"],
              ["Next-over runs", "MAE ≤ 4.0 runs", "3.56", "yes"],
              ["Fantasy recommender", "MAE ≤ 27 points", "24.8 (form5 baseline 29.4)", "new"],

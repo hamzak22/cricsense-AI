@@ -1,19 +1,19 @@
 task,suite,check,condition,status,details
-win_prob,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 8 relevant columns
-win_prob,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 8 relevant columns
-win_prob,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 8 relevant columns
-win_prob,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 8 relevant columns
+win_prob,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+win_prob,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
+win_prob,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
+win_prob,gate,Single Value in Column - Test Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
 win_prob,gate,String Mismatch - Train Dataset,No string variants,PASS,Passed for 1 relevant column
 win_prob,gate,String Mismatch - Test Dataset,No string variants,PASS,Passed for 1 relevant column
-win_prob,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 7 relevant columns
-win_prob,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 7 relevant columns
+win_prob,gate,Feature Label Correlation - Train Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
+win_prob,gate,Feature Label Correlation - Test Dataset,Features' Predictive Power Score is less than 0.9,PASS,Passed for 8 relevant columns
 win_prob,gate,Single Dataset Performance - Train Dataset,Selected metrics scores are greater than 0.88,PASS,Passed for all of the metrics.
 win_prob,gate,Single Dataset Performance - Test Dataset,Selected metrics scores are greater than 0.88,PASS,Passed for all of the metrics.
-win_prob,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of -1.75% for metric roc_auc
-win_prob,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,FAIL,"Failed for 1 out of 7 columns.
-Found 1 numeric columns with Kolmogorov-Smirnov above threshold: {'current_rr': '0.22'}"
+win_prob,gate,Train Test Performance,Train-Test scores relative degradation is less than 0.15,PASS,Found max degradation of -2.56% for metric roc_auc
+win_prob,drift,Feature Drift,categorical drift score < 0.2 and numerical drift score < 0.2,FAIL,"Failed for 2 out of 8 columns.
+Found 2 numeric columns with Kolmogorov-Smirnov above threshold: {'target_runs': '0.22', 'current_rr': '0.22'}"
 win_prob,drift,Label Drift,Label drift score < 0.2,PASS,Label's drift score Cramer's V is 0.11
-win_prob,drift,Prediction Drift,Prediction drift score < 0.2,PASS,Found model prediction Kolmogorov-Smirnov drift score of 0.03
+win_prob,drift,Prediction Drift,Prediction drift score < 0.2,PASS,Found model prediction Kolmogorov-Smirnov drift score of 0.04
 final_score,gate,Mixed Nulls - Train Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
 final_score,gate,Mixed Nulls - Test Dataset,Number of different null types is less or equal to 1,PASS,Passed for 9 relevant columns
 final_score,gate,Single Value in Column - Train Dataset,Does not contain only a single value,PASS,Passed for 9 relevant columns
