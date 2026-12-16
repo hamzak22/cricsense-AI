@@ -89,7 +89,7 @@
     Hamza Khan        & 2024208 \\
     Deepak Kumar  &  2024149 \\
     Faseeh Ansary & 2024172 \\
-    Hamza Ali & 2024204
+    Hamza Ali & 2024204 \\
     \bottomrule
   \end{tabular}\\[1.6cm]
 
@@ -296,10 +296,10 @@ baseline (FS0) is the television heuristic: current score plus current run rate 
 
 \begin{table}[H]
 \centering\small
-\caption{Final-score candidates (train 2016--2024, validation 2025). Wicket gate: 1 = passes the
-behavioural check that every wicket from 5 to 9 down lowers the projection.}
+\caption{Final-score candidates (train 2016--2024, validation 2025). Wicket gate: whether the model
+passes the behavioural check that every wicket from 5 to 9 down lowers the projection.}
 \label{tab:fs}
-\begin{tabular}{lcccccc}
+\begin{tabular}{lccccc}
 \toprule
 Model & \multicolumn{2}{c}{MAE} & \multicolumn{2}{c}{$R^2$} & Wicket gate \\
       & train & valid & train & valid & \\
@@ -625,7 +625,7 @@ notification hooks.}{fig:prefect}
         and raises \code{DataValidationError}.
   \item \textbf{persist}: writes Parquet only after validation passes, and is idempotent.
   \item \textbf{training tasks}: win probability, final score and time series train concurrently
-        (\code{.submit()}). Clustering runs first because the recommender needs its roles. Each task has
+        (\code{.submit()}). Clustering runs before the recommender, because the recommender needs its roles. Each task has
         one retry and a 30-minute timeout.
   \item \textbf{deepchecks\_gate}: a blocking gate. Integrity, leakage, performance-floor or overfitting
         failures stop the flow before registration. Drift only triggers a Discord warning, because the

@@ -10,7 +10,6 @@ Semester project for **CS351 Artificial Intelligence**, Ghulam Ishaq Khan Instit
 Domain: **Entertainment & Media** (sports analytics).
 
 - **Report:** [report/main.tex](report/main.tex)
-- **Viva guide (PDF):** [docs/viva/CricSense_Viva_Guide.pdf](docs/viva/CricSense_Viva_Guide.pdf)
 
 ## Group members
 

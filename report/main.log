@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.12.16)  16 DEC 2026 19:04
+This is pdfTeX, Version 3.141592653-2.6-1.40.22 (TeX Live 2022/dev/Debian) (preloaded format=pdflatex 2026.12.16)  16 DEC 2026 20:38
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -553,44 +553,44 @@ LaTeX Info: Redefining \nameref on input line 61.
 \@outlinefile=\write3
 \openout3 = `main.out'.
 
-LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 7
-2.
- (/usr/share/texmf/tex/latex/lm/t1lmtt.fd
-File: t1lmtt.fd 2009/10/30 v1.6 Font defs for Latin Modern
-)
-LaTeX Font Info:    Trying to load font information for OT1+lmr on input line 7
-2.
-
-(/usr/share/texmf/tex/latex/lm/ot1lmr.fd
+<images//giki_logo.png, id=128, 556.0775pt x 556.0775pt>
+File: images//giki_logo.png Graphic file (type png)
+<use images//giki_logo.png>
+Package pdftex.def Info: images//giki_logo.png  used on input line 72.
+(pdftex.def)             Requested size: 145.68144pt x 145.6798pt.
+LaTeX Font Info:    Trying to load font information for OT1+lmr on input line 8
+5.
+ (/usr/share/texmf/tex/latex/lm/ot1lmr.fd
 File: ot1lmr.fd 2009/10/30 v1.6 Font defs for Latin Modern
 )
-LaTeX Font Info:    Trying to load font information for OML+lmm on input line 7
-2.
+LaTeX Font Info:    Trying to load font information for OML+lmm on input line 8
+5.
 
 (/usr/share/texmf/tex/latex/lm/omllmm.fd
 File: omllmm.fd 2009/10/30 v1.6 Font defs for Latin Modern
 )
 LaTeX Font Info:    Trying to load font information for OMS+lmsy on input line 
-72.
+85.
 
 (/usr/share/texmf/tex/latex/lm/omslmsy.fd
 File: omslmsy.fd 2009/10/30 v1.6 Font defs for Latin Modern
 )
 LaTeX Font Info:    Trying to load font information for OMX+lmex on input line 
-72.
+85.
 
 (/usr/share/texmf/tex/latex/lm/omxlmex.fd
 File: omxlmex.fd 2009/10/30 v1.6 Font defs for Latin Modern
 )
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <10.95> on input line 72.
+(Font)              <10.95> on input line 85.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <8> on input line 72.
+(Font)              <8> on input line 85.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <6> on input line 72.
+(Font)              <6> on input line 85.
  [1
 
-{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}] (./main.toc)
+{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map} <./images//giki_logo.png>] 
+(./main.toc)
 \tf@toc=\write4
 \openout4 = `main.toc'.
 
@@ -598,209 +598,214 @@ pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.100 \newpage
+l.101 \newpage
                [1]
 LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 1
-33.
+34.
  (/usr/share/texmf/tex/latex/lm/ts1lmr.fd
 File: ts1lmr.fd 2009/10/30 v1.6 Font defs for Latin Modern
+)
+LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 1
+41.
+
+(/usr/share/texmf/tex/latex/lm/t1lmtt.fd
+File: t1lmtt.fd 2009/10/30 v1.6 Font defs for Latin Modern
 ) [2]
-<images//01_first_innings_by_season.png, id=187, 578.16pt x 289.08pt>
+<images//01_first_innings_by_season.png, id=189, 578.16pt x 289.08pt>
 File: images//01_first_innings_by_season.png Graphic file (type png)
 <use images//01_first_innings_by_season.png>
 Package pdftex.def Info: images//01_first_innings_by_season.png  used on input 
-line 175.
+line 176.
 (pdftex.def)             Requested size: 223.07211pt x 111.53212pt.
-<images//02_runs_per_over_by_phase.png, id=189, 650.43pt x 289.08pt>
+<images//02_runs_per_over_by_phase.png, id=191, 650.43pt x 289.08pt>
 File: images//02_runs_per_over_by_phase.png Graphic file (type png)
 <use images//02_runs_per_over_by_phase.png>
 Package pdftex.def Info: images//02_runs_per_over_by_phase.png  used on input l
-ine 179.
+ine 180.
 (pdftex.def)             Requested size: 223.07211pt x 99.14163pt.
-<diagrams/methodology_flow.png, id=191, 3710.86375pt x 8222.72pt>
+<diagrams/methodology_flow.png, id=193, 3710.86375pt x 8222.72pt>
 File: diagrams/methodology_flow.png Graphic file (type png)
 <use diagrams/methodology_flow.png>
-Package pdftex.def Info: diagrams/methodology_flow.png  used on input line 195.
+Package pdftex.def Info: diagrams/methodology_flow.png  used on input line 196.
 
 (pdftex.def)             Requested size: 237.81721pt x 526.96747pt.
  [3 <./images//01_first_innings_by_season.png> <./images//02_runs_per_over_by_p
-hase.png>]
-[4 <./diagrams/methodology_flow.png>]
-Overfull \hbox (12.31918pt too wide) in paragraph at lines 220--223
+hase.png>] [4 <./diagrams/methodology_flow.png>]
+Overfull \hbox (12.31918pt too wide) in paragraph at lines 221--224
 \T1/lmr/m/n/10.95 Every can-di-date run is logged to MLflow and to a CSV ex-per
 -i-ment log (\T1/lmtt/m/n/10.95 reports/experiments.csv\T1/lmr/m/n/10.95 ,
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 238--238
+Underfull \hbox (badness 10000) in paragraph at lines 239--239
 []|\T1/lmr/m/n/10 LightGBM with lin-ear
  []
 
 [5]
-<images//07_win_prob_worm.png, id=221, 643.203pt x 281.853pt>
+<images//07_win_prob_worm.png, id=223, 643.203pt x 281.853pt>
 File: images//07_win_prob_worm.png Graphic file (type png)
 <use images//07_win_prob_worm.png>
-Package pdftex.def Info: images//07_win_prob_worm.png  used on input line 281.
+Package pdftex.def Info: images//07_win_prob_worm.png  used on input line 282.
 (pdftex.def)             Requested size: 223.07211pt x 97.75117pt.
-<images//09_win_prob_wickets_fix.png, id=222, 534.798pt x 281.853pt>
+<images//09_win_prob_wickets_fix.png, id=224, 534.798pt x 281.853pt>
 File: images//09_win_prob_wickets_fix.png Graphic file (type png)
 <use images//09_win_prob_wickets_fix.png>
 Package pdftex.def Info: images//09_win_prob_wickets_fix.png  used on input lin
-e 285.
+e 286.
 (pdftex.def)             Requested size: 223.07211pt x 117.5646pt.
-<images//10_final_score_mae_by_over.png, id=223, 570.933pt x 281.853pt>
+<images//10_final_score_mae_by_over.png, id=225, 570.933pt x 281.853pt>
 File: images//10_final_score_mae_by_over.png Graphic file (type png)
 <use images//10_final_score_mae_by_over.png>
 Package pdftex.def Info: images//10_final_score_mae_by_over.png  used on input 
-line 328.
+line 329.
 (pdftex.def)             Requested size: 223.07211pt x 110.12436pt.
-<images//15_final_score_wickets_fix.png, id=224, 534.798pt x 281.853pt>
+<images//15_final_score_wickets_fix.png, id=226, 534.798pt x 281.853pt>
 File: images//15_final_score_wickets_fix.png Graphic file (type png)
 <use images//15_final_score_wickets_fix.png>
 Package pdftex.def Info: images//15_final_score_wickets_fix.png  used on input 
-line 332.
+line 333.
 (pdftex.def)             Requested size: 223.07211pt x 117.5646pt.
  [6 <./images//07_win_prob_worm.png> <./images//09_win_prob_wickets_fix.png>]
-<images//16_next_over_shape.png, id=237, 787.743pt x 283.167pt>
+<images//16_next_over_shape.png, id=239, 787.743pt x 283.167pt>
 File: images//16_next_over_shape.png Graphic file (type png)
 <use images//16_next_over_shape.png>
-Package pdftex.def Info: images//16_next_over_shape.png  used on input line 370
+Package pdftex.def Info: images//16_next_over_shape.png  used on input line 371
 .
 (pdftex.def)             Requested size: 223.07211pt x 80.18494pt.
-<images//17_run_rate_trend.png, id=238, 713.502pt x 281.853pt>
+<images//17_run_rate_trend.png, id=240, 713.502pt x 281.853pt>
 File: images//17_run_rate_trend.png Graphic file (type png)
 <use images//17_run_rate_trend.png>
-Package pdftex.def Info: images//17_run_rate_trend.png  used on input line 374.
+Package pdftex.def Info: images//17_run_rate_trend.png  used on input line 375.
 
 (pdftex.def)             Requested size: 223.07211pt x 88.11754pt.
  [7 <./images//10_final_score_mae_by_over.png> <./images//15_final_score_wicket
 s_fix.png> <./images//16_next_over_shape.png> <./images//17_run_rate_trend.png>
 ]
-<images//20_clustering_choose_k.png, id=251, 787.743pt x 267.399pt>
+<images//20_clustering_choose_k.png, id=253, 787.743pt x 267.399pt>
 File: images//20_clustering_choose_k.png Graphic file (type png)
 <use images//20_clustering_choose_k.png>
 Package pdftex.def Info: images//20_clustering_choose_k.png  used on input line
- 423.
+ 424.
 (pdftex.def)             Requested size: 223.07211pt x 75.71988pt.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <9> on input line 424.
-<images//22_pca_biplot_roles.png, id=252, 997.326pt x 426.393pt>
+(Font)              <9> on input line 425.
+<images//22_pca_biplot_roles.png, id=254, 997.326pt x 426.393pt>
 File: images//22_pca_biplot_roles.png Graphic file (type png)
 <use images//22_pca_biplot_roles.png>
 Package pdftex.def Info: images//22_pca_biplot_roles.png  used on input line 42
-7.
+8.
 (pdftex.def)             Requested size: 223.07211pt x 95.36824pt.
-<images//29_xi_vs_best.png, id=253, 715.473pt x 252.945pt>
+<images//29_xi_vs_best.png, id=255, 715.473pt x 252.945pt>
 File: images//29_xi_vs_best.png Graphic file (type png)
 <use images//29_xi_vs_best.png>
-Package pdftex.def Info: images//29_xi_vs_best.png  used on input line 461.
+Package pdftex.def Info: images//29_xi_vs_best.png  used on input line 462.
 (pdftex.def)             Requested size: 318.66948pt x 112.65858pt.
  [8 <./images//20_clustering_choose_k.png> <./images//22_pca_biplot_roles.png>]
-<images//mlflow_compare.png, id=265, 1205.50375pt x 335.2525pt>
+<images//mlflow_compare.png, id=267, 1205.50375pt x 335.2525pt>
 File: images//mlflow_compare.png Graphic file (type png)
 <use images//mlflow_compare.png>
-Package pdftex.def Info: images//mlflow_compare.png  used on input line 467.
+Package pdftex.def Info: images//mlflow_compare.png  used on input line 468.
 (pdftex.def)             Requested size: 409.71692pt x 113.9383pt.
-<diagrams/system_architecture.png, id=267, 8222.72pt x 3329.43875pt>
+<diagrams/system_architecture.png, id=269, 8222.72pt x 3329.43875pt>
 File: diagrams/system_architecture.png Graphic file (type png)
 <use diagrams/system_architecture.png>
 Package pdftex.def Info: diagrams/system_architecture.png  used on input line 4
-77.
+78.
 (pdftex.def)             Requested size: 455.19951pt x 184.31357pt.
 
-Underfull \hbox (badness 3088) in paragraph at lines 499--499
+Underfull \hbox (badness 3088) in paragraph at lines 500--500
 []|\T1/lmr/m/n/10 Versioned fold-ers (\T1/lmtt/m/n/10 models/<task>/v<timestamp
 >/\T1/lmr/m/n/10 ) + \T1/lmtt/m/n/10 production.json
  []
 
 [9 <./images//29_xi_vs_best.png> <./images//mlflow_compare.png> <./diagrams/sys
 tem_architecture.png>]
-<images//endpoint-list.png, id=278, 744.7825pt x 718.685pt>
+<images//endpoint-list.png, id=280, 744.7825pt x 718.685pt>
 File: images//endpoint-list.png Graphic file (type png)
 <use images//endpoint-list.png>
-Package pdftex.def Info: images//endpoint-list.png  used on input line 511.
+Package pdftex.def Info: images//endpoint-list.png  used on input line 512.
 (pdftex.def)             Requested size: 223.07211pt x 215.25624pt.
-<images//frontend.png, id=279, 1915.155pt x 885.3075pt>
+<images//frontend.png, id=281, 1915.155pt x 885.3075pt>
 File: images//frontend.png Graphic file (type png)
 <use images//frontend.png>
-Package pdftex.def Info: images//frontend.png  used on input line 515.
+Package pdftex.def Info: images//frontend.png  used on input line 516.
 (pdftex.def)             Requested size: 223.07211pt x 103.1118pt.
  [10 <./images//endpoint-list.png> <./images//frontend.png>]
-Overfull \hbox (12.77733pt too wide) in paragraph at lines 558--562
+Overfull \hbox (12.77733pt too wide) in paragraph at lines 559--563
 \T1/lmtt/m/n/10.95 docker-compose.yml \T1/lmr/m/n/10.95 runs the full sys-tem l
 o-cally with four ser-vices: \T1/lmtt/m/n/10.95 postgres \T1/lmr/m/n/10.95 (Pre
 -fect's database),
  []
 
 
-Overfull \hbox (18.32233pt too wide) in paragraph at lines 558--562
+Overfull \hbox (18.32233pt too wide) in paragraph at lines 559--563
 \T1/lmr/m/n/10.95 8000). The trainer writes to a shared \T1/lmtt/m/n/10.95 ./mo
 dels \T1/lmr/m/n/10.95 vol-ume. Af-ter each run it calls \T1/lmtt/m/n/10.95 POS
 T /admin/reload\T1/lmr/m/n/10.95 ,
  []
 
-<diagrams/containerization.png, id=288, 8222.72pt x 1340.00626pt>
+<diagrams/containerization.png, id=290, 8222.72pt x 1340.00626pt>
 File: diagrams/containerization.png Graphic file (type png)
 <use diagrams/containerization.png>
-Package pdftex.def Info: diagrams/containerization.png  used on input line 564.
+Package pdftex.def Info: diagrams/containerization.png  used on input line 565.
 
 (pdftex.def)             Requested size: 455.19951pt x 74.18106pt.
-<images//docker-image-and-ps.png, id=289, 1340.00626pt x 333.245pt>
+<images//docker-image-and-ps.png, id=291, 1340.00626pt x 333.245pt>
 File: images//docker-image-and-ps.png Graphic file (type png)
 <use images//docker-image-and-ps.png>
 Package pdftex.def Info: images//docker-image-and-ps.png  used on input line 56
-7.
+8.
 (pdftex.def)             Requested size: 409.71692pt x 101.89127pt.
-<diagrams/cicd_pipeline.png, id=290, 8222.72pt x 1747.52875pt>
+<diagrams/cicd_pipeline.png, id=292, 8222.72pt x 1747.52875pt>
 File: diagrams/cicd_pipeline.png Graphic file (type png)
 <use diagrams/cicd_pipeline.png>
-Package pdftex.def Info: diagrams/cicd_pipeline.png  used on input line 576.
+Package pdftex.def Info: diagrams/cicd_pipeline.png  used on input line 577.
 (pdftex.def)             Requested size: 455.19951pt x 96.741pt.
 [11 <./diagrams/containerization.png> <./images//docker-image-and-ps.png>]
-<images//ci-cd-graph.png, id=300, 1529.715pt x 303.1325pt>
+<images//ci-cd-graph.png, id=302, 1529.715pt x 303.1325pt>
 File: images//ci-cd-graph.png Graphic file (type png)
 <use images//ci-cd-graph.png>
-Package pdftex.def Info: images//ci-cd-graph.png  used on input line 609.
+Package pdftex.def Info: images//ci-cd-graph.png  used on input line 610.
 (pdftex.def)             Requested size: 409.71692pt x 81.19005pt.
 
-Overfull \hbox (9.21704pt too wide) in paragraph at lines 614--616
+Overfull \hbox (9.21704pt too wide) in paragraph at lines 615--617
 \T1/lmr/m/n/10.95 The train-ing pipeline is a Pre-fect flow, \T1/lmtt/m/n/10.95
  cricket-training-pipeline \T1/lmr/m/n/10.95 (\T1/lmtt/m/n/10.95 flows/training
 _flow.py\T1/lmr/m/n/10.95 ).
  []
 
-<diagrams/prefect_flow.png, id=302, 4486.7625pt x 6127.89375pt>
+<diagrams/prefect_flow.png, id=304, 4486.7625pt x 6127.89375pt>
 File: diagrams/prefect_flow.png Graphic file (type png)
 <use diagrams/prefect_flow.png>
-Package pdftex.def Info: diagrams/prefect_flow.png  used on input line 618.
+Package pdftex.def Info: diagrams/prefect_flow.png  used on input line 619.
 (pdftex.def)             Requested size: 385.92252pt x 527.0821pt.
 [12 <./diagrams/cicd_pipeline.png> <./images//ci-cd-graph.png>]
-Overfull \hbox (2.22417pt too wide) in paragraph at lines 626--629
+Overfull \hbox (2.22417pt too wide) in paragraph at lines 627--630
 []\T1/lmr/bx/n/10.95 training tasks\T1/lmr/m/n/10.95 : win prob-a-bil-ity, fi-n
 al score and time se-ries train con-cur-rently (\T1/lmtt/m/n/10.95 .submit()\T1
 /lmr/m/n/10.95 ).
  []
 
 [13 <./diagrams/prefect_flow.png>]
-<images//prefect.png, id=320, 1763.58875pt x 796.9775pt>
+<images//prefect.png, id=322, 1763.58875pt x 796.9775pt>
 File: images//prefect.png Graphic file (type png)
 <use images//prefect.png>
-Package pdftex.def Info: images//prefect.png  used on input line 644.
+Package pdftex.def Info: images//prefect.png  used on input line 645.
 (pdftex.def)             Requested size: 223.07211pt x 100.80154pt.
-<images//prefect-failed.png, id=321, 1636.1125pt x 513.92pt>
+<images//prefect-failed.png, id=323, 1636.1125pt x 513.92pt>
 File: images//prefect-failed.png Graphic file (type png)
 <use images//prefect-failed.png>
-Package pdftex.def Info: images//prefect-failed.png  used on input line 648.
+Package pdftex.def Info: images//prefect-failed.png  used on input line 649.
 (pdftex.def)             Requested size: 223.07211pt x 70.06627pt.
-<images//discord-message.png, id=322, 1206.5075pt x 709.65125pt>
+<images//discord-message.png, id=324, 1206.5075pt x 709.65125pt>
 File: images//discord-message.png Graphic file (type png)
 <use images//discord-message.png>
-Package pdftex.def Info: images//discord-message.png  used on input line 658.
+Package pdftex.def Info: images//discord-message.png  used on input line 659.
 (pdftex.def)             Requested size: 223.07211pt x 131.20763pt.
-<images//discord-failed.png, id=323, 762.85pt x 89.33376pt>
+<images//discord-failed.png, id=325, 762.85pt x 89.33376pt>
 File: images//discord-failed.png Graphic file (type png)
 <use images//discord-failed.png>
-Package pdftex.def Info: images//discord-failed.png  used on input line 662.
+Package pdftex.def Info: images//discord-failed.png  used on input line 663.
 (pdftex.def)             Requested size: 223.07211pt x 26.12285pt.
  [14 <./images//prefect.png> <./images//prefect-failed.png> <./images//discord-
 message.png> <./images//discord-failed.png>]
@@ -809,13 +814,13 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: FF79DC0AD91AABC06E729DDA5FA34384;4785.
  ) 
 Here is how much of TeX's memory you used:
- 14011 strings out of 480247
- 224344 string characters out of 5896150
- 519626 words of memory out of 5000000
- 31630 multiletter control sequences out of 15000+600000
+ 14018 strings out of 480247
+ 224530 string characters out of 5896150
+ 519640 words of memory out of 5000000
+ 31637 multiletter control sequences out of 15000+600000
  536977 words of font info for 68 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
- 60i,11n,63p,319b,538s stack positions out of 5000i,500n,10000p,200000b,80000s
+ 60i,11n,63p,333b,538s stack positions out of 5000i,500n,10000p,200000b,80000s
 {/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}{/usr/share/texmf/fonts/en
 c/dvips/lm/lm-rm.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/s
 hare/texmf/fonts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm
@@ -829,10 +834,10 @@ exmf/fonts/type1/public/lm/lmr8.pfb></usr/share/texmf/fonts/type1/public/lm/lmr
 9.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/font
 s/type1/public/lm/lmsy10.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt10.pfb
 >
-Output written on main.pdf (18 pages, 3633021 bytes).
+Output written on main.pdf (18 pages, 3680956 bytes).
 PDF statistics:
- 458 PDF objects out of 1000 (max. 8388607)
+ 460 PDF objects out of 1000 (max. 8388607)
  354 compressed objects within 4 object streams
  99 named destinations out of 1000 (max. 500000)
- 374 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 379 words of extra memory for PDF output out of 10000 (max. 10000000)
 
