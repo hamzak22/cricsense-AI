@@ -285,7 +285,6 @@ reports/             Result tables, experiment log and figures
 scripts/             Container smoke test, API latency and reliability experiments
 docker/              API and trainer images (plus a naive one for comparison)
 data/raw/psl/        Cricsheet match files
-docs/                Roadmap, findings log and viva guide (docs/viva/)
 report/              Project report (LaTeX) with diagrams and screenshots
 ```
 
